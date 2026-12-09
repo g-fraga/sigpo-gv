@@ -1,5 +1,5 @@
 node_modules/
-dados/
+/dados/
 .env
 *.log
 .DS_Store

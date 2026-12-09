@@ -1,6 +1,7 @@
 // Mapa com Leaflet + OpenStreetMap. Cada posto vira um marcador com o número de guarda-vidas no posto.
+// Os pontos de coleta do IMA podem aparecer como uma camada extra (círculos com a situação da água).
 (() => {
-  const { esc, selo, frasePosto } = window.SIGPO;
+  const { esc, selo, frasePosto, textoEfetivo, seloAgua, classeAgua, dataBr } = window.SIGPO;
 
   function criarMapa(elemento, { centro = [-27.61, -48.47], zoom = 11 } = {}) {
     const mapa = L.map(elemento, { scrollWheelZoom: false, zoomSnap: 0.25 }).setView(centro, zoom);
@@ -15,7 +16,7 @@
   }
 
   function icone(p) {
-    const numero = p.em_horario ? p.presentes : '–';
+    const numero = p.em_horario && !p.sem_informacao ? p.presentes : '–';
     return L.divIcon({
       className: '',
       html: `<span class="pino pino-${p.status}"><b>${numero}</b></span>`,
@@ -26,21 +27,24 @@
   }
 
   function conteudoPopup(p, link) {
+    const efetivo = p.em_horario && !p.sem_informacao ? `<p><b>${p.presentes}</b>${p.previsto ? ` de ${p.previsto}` : ''} guarda-vidas no posto</p>` : '';
     return `
         <strong>${esc(p.praia)}</strong>
         <p>${esc(p.nome)}${p.tipo === 'avancado' ? ' (posto avançado)' : ''}</p>
         <p>${selo(p.status)}</p>
-        ${p.em_horario ? `<p><b>${p.presentes}</b> de ${p.previsto} guarda-vidas no posto</p>` : ''}
+        ${efetivo}
         <p>${esc(frasePosto(p))}</p>
         ${p.sazonal ? '<p>Funciona só na alta temporada.</p>' : ''}
         ${p.precisao !== 'conferida' ? '<p class="nota-mapa">Posição aproximada no mapa.</p>' : ''}
-        ${link ? `<a class="botao-popup" href="/praias/${encodeURIComponent(p.slug)}#posto-${p.id}">Ver a praia</a>` : ''}`;
+        ${link ? `<a class="botao-popup" href="/praias/${encodeURIComponent(p.slug)}#posto-${encodeURIComponent(p.id)}">Ver a praia</a>` : ''}`;
   }
+
+  const textoDoPosto = (p) => `${p.praia}, ${p.nome}: ${p.em_horario ? `${textoEfetivo(p)} guarda-vidas` : 'fora do horário'}`;
 
   function marcarPostos(mapa, postos, { link = true } = {}) {
     const marcadores = {};
     for (const p of postos) {
-      const texto = `${p.praia}, ${p.nome}: ${p.em_horario ? p.presentes + ' de ' + p.previsto + ' guarda-vidas' : 'fora do horário'}`;
+      const texto = textoDoPosto(p);
       const m = L.marker([p.latitude, p.longitude], { icon: icone(p), title: texto, alt: texto, keyboard: true }).addTo(mapa);
       m.bindPopup(conteudoPopup(p, link));
       m.link = link;
@@ -58,5 +62,23 @@
     }
   }
 
-  window.SIGPO.mapa = { criarMapa, marcarPostos, atualizarMarcadores };
+  // Camada da balneabilidade: um círculo por ponto de coleta do IMA.
+  const COR_AGUA = { propria: '#1D7A4C', impropria: '#D7262E', suspensa: '#5E6B79' };
+  function marcarPontosAgua(mapa, pontos, { adicionar = true } = {}) {
+    const camada = L.layerGroup();
+    for (const p of pontos) {
+      if (p.latitude == null || p.longitude == null) continue;
+      const c = classeAgua(p.condicao);
+      const texto = `${p.balneario}, ${p.ponto}: ${window.SIGPO.AGUA[p.condicao] || 'sem classificação'}`;
+      L.circleMarker([p.latitude, p.longitude], { radius: 7, weight: 2, color: '#FFFFFF', fillColor: COR_AGUA[c], fillOpacity: 1 })
+        .bindTooltip(esc(texto))
+        .bindPopup(`<strong>${esc(p.balneario)}</strong><p>${esc(p.ponto)}${p.localizacao ? `: ${esc(p.localizacao)}` : ''}</p><p>${seloAgua(p.condicao)}</p>
+          <p>${p.ultima_coleta ? `Coleta de ${dataBr(p.ultima_coleta)}` : 'Data da coleta não informada'}</p><p class="nota-mapa">Fonte: IMA</p>`)
+        .addTo(camada);
+    }
+    if (adicionar) camada.addTo(mapa);
+    return camada;
+  }
+
+  window.SIGPO.mapa = { criarMapa, marcarPostos, atualizarMarcadores, marcarPontosAgua };
 })();

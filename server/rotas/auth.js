@@ -1,31 +1,47 @@
 // Login, logout e controle de acesso.
-// A senha nunca é guardada: o banco tem só o hash (bcrypt). A sessão fica num cookie assinado.
+// O servidor lê a aba "usuarios", confere a senha com bcrypt e guarda só o usuário num cookie assinado
+// (cookie-session, httpOnly, secure no site publicado). A senha em texto nunca é gravada nem vai para o log.
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { query } from '../db.js';
-import { agora } from '../relogio.js';
+import { dados, modoDosDados, emDemonstracao } from '../dados/index.js';
+import { agora } from '../dados/tempo.js';
+import { normUsuario } from '../dados/normalizar.js';
 
 const rotas = Router();
 
-// Limite simples contra tentativa e erro: 8 tentativas erradas por IP a cada 10 minutos.
-const tentativas = new Map();
-const JANELA = 10 * 60 * 1000, MAXIMO = 8;
-function bloqueado(ip) {
-  const t = tentativas.get(ip);
-  if (!t || Date.now() - t.inicio > JANELA) return false;
-  return t.erros >= MAXIMO;
+// Limite contra tentativa e erro: guarda quantos erros cada chave (IP ou usuário) teve na janela.
+export function criarLimitador({ maximo, janelaMs }) {
+  const erros = new Map();
+  const atual = (chave) => {
+    const t = erros.get(chave);
+    if (t && Date.now() - t.inicio > janelaMs) { erros.delete(chave); return null; }
+    return t;
+  };
+  return {
+    bloqueado: (chave) => (atual(chave)?.n || 0) >= maximo,
+    erro: (chave) => { const t = atual(chave); if (t) t.n++; else erros.set(chave, { inicio: Date.now(), n: 1 }); },
+    limpar: (chave) => erros.delete(chave),
+    zerar: () => erros.clear(),
+  };
 }
-function registrarErro(ip) {
-  const t = tentativas.get(ip);
-  if (!t || Date.now() - t.inicio > JANELA) tentativas.set(ip, { inicio: Date.now(), erros: 1 });
-  else t.erros++;
+export const limitePorIp = criarLimitador({ maximo: 10, janelaMs: 10 * 60_000 });
+export const limitePorUsuario = criarLimitador({ maximo: 5, janelaMs: 15 * 60_000 });
+
+// Hash de uma senha qualquer: comparar com ele quando o usuário não existe deixa o tempo de resposta igual.
+const HASH_FALSO = bcrypt.hashSync('senha-que-nao-existe', 10);
+export async function senhaConfere(usuario, senha) {
+  const hash = usuario?.senha_hash?.startsWith('$2') ? usuario.senha_hash : HASH_FALSO;
+  const ok = await bcrypt.compare(String(senha), hash);
+  return Boolean(usuario && ok && hash !== HASH_FALSO);
 }
 
 export async function usuarioDaSessao(req) {
-  if (!req.session?.uid) return null;
-  const [u] = await query(`SELECT u.id, u.nome, u.email, u.perfil, u.regiao_id, u.guarda_vidas_id, r.nome AS regiao
-    FROM usuarios u LEFT JOIN regioes r ON r.id = u.regiao_id WHERE u.id = $1 AND u.ativo`, [req.session.uid]);
-  return u || null;
+  const login = req.session?.usuario;
+  if (!login) return null;
+  const s = await dados().obter();
+  const u = s.usuarios.find((x) => x.usuario === login);
+  if (!u || !u.ativo || !u.perfil) return null; // desativado na planilha: perde o acesso na hora
+  return { usuario: u.usuario, nome: u.nome, perfil: u.perfil, posto_padrao: u.posto_padrao };
 }
 
 // Middleware: só deixa passar quem está logado e tem um dos perfis indicados.
@@ -39,27 +55,23 @@ export function exigirPerfil(...perfis) {
   };
 }
 
-export async function auditar(usuario, acao, objeto, detalhe = null) {
-  const { ts } = await agora();
-  await query('INSERT INTO auditoria (usuario_id, usuario_nome, acao, objeto, detalhe, criado_em) VALUES ($1,$2,$3,$4,$5,$6)',
-    [usuario.id, usuario.nome, acao, objeto, detalhe, ts]);
-}
-
 rotas.post('/entrar', async (req, res) => {
   const ip = req.ip;
-  if (bloqueado(ip)) return res.status(429).json({ erro: 'Muitas tentativas. Aguarde alguns minutos.' });
-  const email = String(req.body?.email || '').trim().toLowerCase();
+  const usuario = normUsuario(req.body?.usuario);
   const senha = String(req.body?.senha || '');
-  if (!email || !senha) return res.status(400).json({ erro: 'Informe e-mail e senha.' });
-
-  const [u] = await query('SELECT id, nome, perfil, senha_hash, ativo FROM usuarios WHERE email = $1', [email]);
-  const confere = u ? await bcrypt.compare(senha, u.senha_hash) : false;
-  if (!u || !confere || !u.ativo) {
-    registrarErro(ip);
-    return res.status(401).json({ erro: 'E-mail ou senha incorretos.' }); // mesma mensagem nos dois casos, de propósito
+  if (!usuario || !senha) return res.status(400).json({ erro: 'Informe usuário e senha.' });
+  if (limitePorIp.bloqueado(ip) || limitePorUsuario.bloqueado(usuario)) {
+    return res.status(429).json({ erro: 'Muitas tentativas erradas. Aguarde 15 minutos e tente de novo.' });
   }
-  req.session.uid = u.id;
-  await auditar(u, 'Entrou no sistema', u.perfil);
+  const s = await dados().obter();
+  const u = s.usuarios.find((x) => x.usuario === usuario);
+  const confere = await senhaConfere(u, senha);
+  if (!confere || !u.ativo || !u.perfil) {
+    limitePorIp.erro(ip); limitePorUsuario.erro(usuario);
+    return res.status(401).json({ erro: 'Usuário ou senha incorretos.' }); // mesma mensagem em todos os casos, de propósito
+  }
+  limitePorUsuario.limpar(usuario);
+  req.session.usuario = u.usuario;
   res.json({ nome: u.nome, perfil: u.perfil });
 });
 
@@ -71,8 +83,8 @@ rotas.post('/sair', (req, res) => {
 rotas.get('/eu', async (req, res) => {
   const u = await usuarioDaSessao(req);
   if (!u) return res.status(401).json({ erro: 'Não autenticado.' });
-  const { data, hhmm } = await agora();
-  res.json({ ...u, relogio: { data, hhmm } });
+  const { data, hhmm } = agora();
+  res.json({ ...u, relogio: { data, hhmm }, modo: modoDosDados(), demonstracao: emDemonstracao() });
 });
 
 export default rotas;

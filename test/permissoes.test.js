@@ -1,133 +1,196 @@
-// Testes automáticos: sobem o servidor com um banco novo de demonstração e conferem
-// as permissões dos três perfis e algumas validações de formulário.
-// Uso: npm test
-import { test, before, after } from 'node:test';
+// Testes de login e permissões: cada perfil só vê e altera o que pode. Tudo pelo HTTP, como o navegador.
+import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { prepararDados, iniciarServidor, cliente, SENHAS, HOJE } from './ajudante.js';
 
-const PORTA = 3900 + Math.floor(Math.random() * 90);
-const BASE = `http://localhost:${PORTA}`;
-const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'sigpo-teste-'));
-let servidor;
+let srv;
+before(async () => { srv = await iniciarServidor(); });
+after(async () => { await srv?.fechar(); });
 
-before(async () => {
-  servidor = spawn(process.execPath, ['server/index.js'], {
-    env: { ...process.env, PORT: String(PORTA), PASTA_DADOS: pasta, NODE_ENV: 'test', DATABASE_URL: '' },
-    stdio: ['ignore', 'pipe', 'pipe'],
+const ENTRADA_RITA = [`${HOJE} 08:02:00`, '0417', 'L07', 'entrada', 'terminal', '', 'T1', '', ''];
+const ENTRADA_TIAGO = [`${HOJE} 08:03:00`, '0388', 'L07', 'entrada', 'terminal', '', 'T2', '', ''];
+
+describe('login', () => {
+  beforeEach(() => prepararDados());
+
+  test('entra com usuário e senha certos; senha errada e usuário inexistente dão a mesma mensagem', async () => {
+    const c = cliente(srv.base);
+    const errada = await c.entrar('admin', 'errada');
+    const inexistente = await c.entrar('ninguem', 'errada');
+    assert.equal(errada.status, 401);
+    assert.equal(errada.json.erro, inexistente.json.erro);
+    const ok = await c.entrar('admin', SENHAS.admin);
+    assert.equal(ok.status, 200);
+    assert.equal((await c.pedir('/api/auth/eu')).json.perfil, 'admin');
   });
-  // Espera o servidor avisar que está no ar (na primeira vez ele cria o banco).
-  await new Promise((ok, erro) => {
-    const limite = setTimeout(() => erro(new Error('O servidor não subiu em 90 segundos.')), 90_000);
-    servidor.stdout.on('data', (d) => { if (String(d).includes('SIGPO-GV Web em')) { clearTimeout(limite); ok(); } });
-    servidor.on('exit', (c) => erro(new Error('O servidor parou com código ' + c)));
+
+  test('usuário digitado sem o zero à esquerda (388) entra como 0388', async () => {
+    const c = cliente(srv.base);
+    assert.equal((await c.entrar('388', SENHAS.gv)).status, 200);
+    assert.equal((await c.pedir('/api/auth/eu')).json.usuario, '0388');
   });
-}, { timeout: 100_000 });
 
-after(() => {
-  servidor?.kill();
-  fs.rmSync(pasta, { recursive: true, force: true });
-});
-
-// Faz login e devolve uma função para chamar o site com o cookie da sessão.
-async function entrar(email) {
-  const r = await fetch(BASE + '/api/auth/entrar', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, senha: 'demo1234' }),
+  test('usuário inativo (ativo = não) não entra', async () => {
+    assert.equal((await cliente(srv.base).entrar('0500', SENHAS.gv)).status, 401);
   });
-  assert.equal(r.status, 200, `login de ${email}`);
-  const cookie = r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  return (caminho, opcoes = {}) => fetch(BASE + caminho, {
-    redirect: 'manual', ...opcoes, headers: { Cookie: cookie, 'Content-Type': 'application/json', ...(opcoes.headers || {}) },
+
+  test('desativado na planilha com a sessão aberta: perde o acesso na próxima chamada', async () => {
+    const { memoria } = prepararDados();
+    const c = cliente(srv.base);
+    await c.entrar('0417', SENHAS.gv);
+    assert.equal((await c.pedir('/api/gv/inicio')).status, 200);
+    memoria.abas.usuarios.linhas.find((l) => l[0] === '0417')[5] = 'não';
+    assert.equal((await c.pedir('/api/gv/inicio')).status, 401);
   });
-}
-const json = (r) => r.json();
 
-test('site público abre e não expõe nomes de pessoas', async () => {
-  const r = await fetch(BASE + '/api/publico/situacao');
-  assert.equal(r.status, 200);
-  const d = await r.json();
-  assert.ok(d.postos.length > 0);
-  for (const p of d.postos) assert.equal(p.pessoas, undefined, 'a API pública não pode trazer a lista de pessoas');
+  test('5 senhas erradas para o mesmo usuário bloqueiam por 15 minutos', async () => {
+    const c = cliente(srv.base);
+    for (let i = 0; i < 5; i++) assert.equal((await c.entrar('super', 'errada')).status, 401);
+    const bloqueado = await c.entrar('super', SENHAS.super);
+    assert.equal(bloqueado.status, 429);
+  });
+
+  test('o cookie de sessão é httpOnly e não guarda a senha', async () => {
+    const resp = await fetch(srv.base + '/api/auth/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: 'admin', senha: SENHAS.admin }) });
+    const cookies = resp.headers.getSetCookie().join(' ');
+    assert.match(cookies, /httponly/i);
+    assert.doesNotMatch(Buffer.from(cookies.split('sigpo=')[1].split(';')[0], 'base64').toString(), new RegExp(SENHAS.admin));
+  });
 });
 
-test('senha errada é recusada', async () => {
-  const r = await fetch(BASE + '/api/auth/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@sigpo.demo', senha: 'errada' }) });
-  assert.equal(r.status, 401);
+describe('permissões por perfil', () => {
+  beforeEach(() => prepararDados({ registros: [ENTRADA_RITA, ENTRADA_TIAGO], escalas: [[HOJE, 'L07', '0417', '2'], [HOJE, 'L07', '0388', '2']] }));
+
+  test('sem login: APIs da equipe respondem 401 e as páginas levam ao login', async () => {
+    const c = cliente(srv.base);
+    for (const rota of ['/api/admin/usuarios', '/api/painel/registros', '/api/gv/inicio', '/api/admin/sistema']) assert.equal((await c.pedir(rota)).status, 401, rota);
+    const pagina = await c.pedir('/painel/usuarios');
+    assert.equal(pagina.status, 302);
+    assert.equal(pagina.local, '/entrar');
+  });
+
+  test('público vê números, nunca nomes nem usuários', async () => {
+    const r = await cliente(srv.base).pedir('/api/publico/situacao');
+    assert.equal(r.status, 200);
+    assert.doesNotMatch(r.texto, /Rita|Tiago|0417|0388|pessoas/);
+    assert.equal(r.json.postos.find((p) => p.id === 'L07').presentes, 2);
+  });
+
+  test('supervisão: vê registros e alertas, mas não Pessoas e acessos nem a planilha', async () => {
+    const c = cliente(srv.base);
+    await c.entrar('super', SENHAS.super);
+    assert.equal((await c.pedir('/api/painel/registros')).status, 200);
+    assert.equal((await c.pedir('/api/painel/alertas')).status, 200);
+    assert.equal((await c.pedir('/api/admin/usuarios')).status, 403);
+    assert.equal((await c.pedir('/api/admin/sistema')).status, 403);
+    assert.equal((await c.pedir('/painel/usuarios')).status, 403);
+  });
+
+  test('guarda-vidas: só os próprios registros; sem acesso a painel, admin e registros dos outros', async () => {
+    const c = cliente(srv.base);
+    await c.entrar('0417', SENHAS.gv);
+    const meus = await c.pedir('/api/gv/registros');
+    assert.deepEqual(meus.json.registros.map((r) => r.id), ['T1']);
+    assert.equal((await c.pedir('/api/painel/registros')).status, 403);
+    assert.equal((await c.pedir('/api/admin/usuarios')).status, 403);
+    // Pedir revisão de um registro de outra pessoa não funciona.
+    const outro = await c.pedir('/api/gv/revisoes', { metodo: 'POST', corpo: { motivo: 'horario', registro_id: 'T2', hora: '08:00', justificativa: 'Este registro não é meu, teste de permissão.' } });
+    assert.equal(outro.status, 404);
+  });
+
+  test('administração cria acesso: senha vira hash bcrypt na planilha; usuário repetido é recusado', async () => {
+    const { memoria } = prepararDados();
+    const c = cliente(srv.base);
+    await c.entrar('admin', SENHAS.admin);
+    const novo = await c.pedir('/api/admin/usuarios', { metodo: 'POST', corpo: { usuario: '0601', nome: 'Nova Pessoa', perfil: 'guarda_vidas', posto_padrao: 'N15', senha: '987654' } });
+    assert.equal(novo.status, 201, novo.texto);
+    const linha = memoria.abas.usuarios.linhas.find((l) => l[0] === '0601');
+    assert.match(linha[4], /^\$2[aby]\$10\$/);
+    assert.ok(!linha.includes('987654'));
+    assert.equal(linha[2], 'guarda-vidas');
+    const repetido = await c.pedir('/api/admin/usuarios', { metodo: 'POST', corpo: { usuario: '0601', nome: 'Outra', perfil: 'guarda_vidas', posto_padrao: 'N15', senha: '987654' } });
+    assert.equal(repetido.status, 409);
+    // Regras de senha: guarda-vidas só números (teclado); administração pelo menos 8 caracteres.
+    const curta = await c.pedir('/api/admin/usuarios', { metodo: 'POST', corpo: { usuario: '0602', nome: 'X', perfil: 'guarda_vidas', posto_padrao: 'N15', senha: 'abc123' } });
+    assert.equal(curta.status, 400);
+    // O novo guarda-vidas entra com a senha definida.
+    assert.equal((await cliente(srv.base).entrar('0601', '987654')).status, 200);
+  });
+
+  test('administração não pode desativar a si mesma', async () => {
+    const c = cliente(srv.base);
+    await c.entrar('admin', SENHAS.admin);
+    assert.equal((await c.pedir('/api/admin/usuarios/admin/ativo', { metodo: 'POST', corpo: { ativo: false } })).status, 400);
+    assert.equal((await c.pedir('/api/admin/usuarios/0417/ativo', { metodo: 'POST', corpo: { ativo: false } })).status, 200);
+    assert.equal((await cliente(srv.base).entrar('0417', SENHAS.gv)).status, 401);
+  });
 });
 
-test('sem login, as rotas internas respondem 401', async () => {
-  for (const p of ['/api/painel/visao', '/api/admin/guarda-vidas', '/api/gv/inicio']) {
-    assert.equal((await fetch(BASE + p)).status, 401, p);
-  }
+describe('correções e pedidos de revisão', () => {
+  test('correção cria linha nova com justificativa e autor; a original continua', async () => {
+    const { memoria } = prepararDados({ registros: [ENTRADA_RITA] });
+    const c = cliente(srv.base);
+    await c.entrar('super', SENHAS.super);
+    const sem = await c.pedir('/api/painel/registros/T1/correcao', { metodo: 'POST', corpo: { acao: 'corrigir', hora: '08:30', justificativa: 'curta' } });
+    assert.equal(sem.status, 400);
+    const ok = await c.pedir('/api/painel/registros/T1/correcao', { metodo: 'POST', corpo: { acao: 'corrigir', hora: '08:30', justificativa: 'Horário conferido com o rádio do posto.' } });
+    assert.equal(ok.status, 201);
+    const linhas = memoria.abas.registros.linhas;
+    assert.equal(linhas.length, 2);
+    assert.deepEqual([linhas[1][3], linhas[1][4], linhas[1][7], linhas[1][8]], ['entrada', 'correção', 'T1', 'super']);
+    const lista = (await c.pedir('/api/painel/registros')).json.registros;
+    assert.equal(lista.find((r) => r.id === 'T1').situacao, 'corrigido');
+    // Corrigir de novo o mesmo original é recusado.
+    assert.equal((await c.pedir('/api/painel/registros/T1/correcao', { metodo: 'POST', corpo: { acao: 'anular', justificativa: 'Segunda correção do mesmo registro.' } })).status, 409);
+  });
+
+  test('guarda-vidas pede revisão; supervisão aceita e a correção entra na planilha', async () => {
+    const { memoria } = prepararDados({ registros: [ENTRADA_RITA] });
+    const gv = cliente(srv.base);
+    await gv.entrar('0417', SENHAS.gv);
+    const pedido = await gv.pedir('/api/gv/revisoes', { metodo: 'POST', corpo: { motivo: 'horario', registro_id: 'T1', hora: '07:58', justificativa: 'Cheguei antes, o terminal demorou a responder.' } });
+    assert.equal(pedido.status, 201, pedido.texto);
+    const sup = cliente(srv.base);
+    await sup.entrar('super', SENHAS.super);
+    const r = await sup.pedir(`/api/painel/revisoes/${pedido.json.id}/resposta`, { metodo: 'POST', corpo: { decisao: 'aceito', resposta: 'Confirmado com o colega do posto.' } });
+    assert.equal(r.status, 200, r.texto);
+    assert.equal(memoria.abas.pedidos.linhas[0][9], 'aceito');
+    assert.equal(memoria.abas.registros.linhas.at(-1)[0], `${HOJE} 07:58:00`);
+    assert.equal((await gv.pedir('/api/gv/revisoes')).json.pedidos[0].situacao, 'aceito');
+  });
 });
 
-test('cada perfil é levado ao seu painel', async () => {
-  const esperado = { 'admin@sigpo.demo': '/painel/admin', 'supervisor@sigpo.demo': '/painel/supervisao', 'gv0417@sigpo.demo': '/painel/meu' };
-  for (const [email, destino] of Object.entries(esperado)) {
-    const r = await (await entrar(email))('/painel');
-    assert.equal(r.status, 302);
-    assert.equal(r.headers.get('location'), destino);
-  }
+describe('primeiro acesso', () => {
+  test('só funciona com o código e enquanto não existe administrador', async () => {
+    process.env.PRIMEIRO_ACESSO_CODIGO = 'codigo-de-teste';
+    try {
+      const { memoria } = prepararDados();
+      memoria.abas.usuarios.linhas = memoria.abas.usuarios.linhas.filter((l) => l[2] !== 'admin');
+      const c = cliente(srv.base);
+      const corpo = { codigo: 'errado', nome: 'Gustavo Teste', usuario: 'gustavo', senha: 'senha-forte-1', confirmacao: 'senha-forte-1' };
+      assert.equal((await c.pedir('/api/primeiro-acesso', { metodo: 'POST', corpo })).status, 401);
+      assert.equal((await c.pedir('/api/primeiro-acesso', { metodo: 'POST', corpo: { ...corpo, codigo: 'codigo-de-teste' } })).status, 201);
+      assert.equal((await c.pedir('/api/primeiro-acesso')).json.disponivel, false);
+      assert.equal((await c.pedir('/api/primeiro-acesso', { metodo: 'POST', corpo: { ...corpo, codigo: 'codigo-de-teste', usuario: 'outro' } })).status, 410);
+      assert.equal((await c.entrar('gustavo', 'senha-forte-1')).status, 200);
+    } finally { delete process.env.PRIMEIRO_ACESSO_CODIGO; }
+  });
 });
 
-test('administração vê todas as regiões', async () => {
-  const adm = await entrar('admin@sigpo.demo');
-  const d = await json(await adm('/api/painel/visao'));
-  assert.ok(new Set(d.postos.map((p) => p.regiao_id)).size >= 3);
-});
-
-test('supervisão vê só a própria região, mesmo pedindo outra', async () => {
-  const sup = await entrar('supervisor@sigpo.demo');
-  const d = await json(await sup('/api/painel/visao?regiao=N'));
-  assert.deepEqual([...new Set(d.postos.map((p) => p.regiao_id))], ['L']);
-});
-
-test('supervisão não acessa rotas e páginas da administração', async () => {
-  const sup = await entrar('supervisor@sigpo.demo');
-  for (const p of ['/api/admin/guarda-vidas', '/api/admin/pulseiras', '/api/admin/postos', '/api/admin/auditoria']) {
-    assert.equal((await sup(p)).status, 403, p);
-  }
-  assert.equal((await sup('/painel/guarda-vidas')).status, 403);
-});
-
-test('supervisão não faz registro manual em posto de outra região', async () => {
-  const adm = await entrar('admin@sigpo.demo');
-  const sup = await entrar('supervisor@sigpo.demo');
-  const d = await json(await adm('/api/painel/visao'));
-  const posto = d.postos.find((p) => p.regiao_id === 'N' && p.pessoas.length);
-  const r = await sup('/api/painel/registros/manual', { method: 'POST', body: JSON.stringify({ posto_id: posto.id, guarda_vidas_id: posto.pessoas[0].id, tipo: 'apresentacao', hora: '09:00', justificativa: 'tentativa em outra região' }) });
-  assert.ok([403, 404].includes(r.status), `status ${r.status}`);
-});
-
-test('registro manual exige justificativa e funciona na própria região', async () => {
-  const sup = await entrar('supervisor@sigpo.demo');
-  const d = await json(await sup('/api/painel/visao'));
-  const posto = d.postos.find((p) => p.pessoas.some((x) => x.chave === 'pendentes')) || d.postos[0];
-  const pessoa = posto.pessoas.find((x) => x.chave === 'pendentes') || posto.pessoas[0];
-  const corpo = { posto_id: posto.id, guarda_vidas_id: pessoa.id, tipo: 'apresentacao', hora: '09:00' };
-  const curta = await sup('/api/painel/registros/manual', { method: 'POST', body: JSON.stringify({ ...corpo, justificativa: 'curta' }) });
-  assert.equal(curta.status, 400);
-  const ok = await sup('/api/painel/registros/manual', { method: 'POST', body: JSON.stringify({ ...corpo, justificativa: 'Confirmado pelo rádio com o chefe de posto' }) });
-  assert.ok([200, 201].includes(ok.status), `status ${ok.status}`);
-});
-
-test('guarda-vidas vê só os próprios dados', async () => {
-  const gv = await entrar('gv0417@sigpo.demo');
-  assert.equal((await gv('/api/gv/inicio')).status, 200);
-  for (const p of ['/api/painel/visao', '/api/painel/registros', '/api/admin/postos']) {
-    assert.equal((await gv(p)).status, 403, p);
-  }
-  assert.equal((await gv('/painel/registros')).status, 403);
-});
-
-test('guarda-vidas não pede revisão de registro de outra pessoa', async () => {
-  const sup = await entrar('supervisor@sigpo.demo');
-  const gv = await entrar('gv0417@sigpo.demo');
-  const lista = await json(await sup('/api/painel/registros'));
-  const registros = lista.registros || lista.itens || lista;
-  const alheio = registros.find((r) => r.gv_codigo && r.gv_codigo !== 'GV 0417');
-  const r = await gv('/api/gv/revisoes', { method: 'POST', body: JSON.stringify({ motivo: 'horario', registro_id: alheio.id, justificativa: 'tentando revisar o registro de outra pessoa' }) });
-  assert.ok(r.status >= 400, `status ${r.status}`);
+describe('páginas públicas', () => {
+  beforeEach(() => prepararDados());
+  test('balneabilidade, praia, sitemap e robots respondem; página de praia inexistente dá 404', async () => {
+    const c = cliente(srv.base);
+    const agua = await c.pedir('/balneabilidade');
+    assert.equal(agua.status, 200);
+    assert.match(agua.texto, /Fonte oficial: <a href="https:\/\/balneabilidade.ima.sc.gov.br\/">Instituto do Meio Ambiente de Santa Catarina \(IMA\)<\/a>/);
+    assert.match(agua.texto, /application\/ld\+json/);
+    const praia = await c.pedir('/praias/joaquina');
+    assert.match(praia.texto, /Guarda-vidas no posto agora/);
+    assert.match(praia.texto, /Balneabilidade \(IMA\)/);
+    assert.equal((await c.pedir('/praias/nao-existe')).status, 404);
+    assert.match((await c.pedir('/sitemap.xml')).texto, /\/praias\/joaquina/);
+    assert.match((await c.pedir('/robots.txt')).texto, /Disallow: \/painel/);
+    assert.match((await c.pedir('/')).texto, /Sem vínculo oficial com o Corpo de Bombeiros Militar de Santa Catarina/);
+  });
 });

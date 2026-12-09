@@ -20,6 +20,12 @@
             <div><dt>guarda-vidas nos postos</dt><dd id="n-gv">–</dd></div>
             <div><dt>postos sem atualização</dt><dd id="n-sem">–</dd></div>
           </dl>
+
+          <a class="agua-inicio" href="/balneabilidade">
+            <span class="agua-inicio-titulo">Água para banho, segundo o IMA</span>
+            <span class="agua-inicio-texto" id="agua-inicio">Carregando o boletim de balneabilidade...</span>
+            <span class="agua-inicio-ir">Ver a balneabilidade de cada praia</span>
+          </a>
         </div>
 
         <div class="mapa-caixa">
@@ -29,6 +35,13 @@
             <li><i style="background:#C27A00"></i>Efetivo reduzido</li>
             <li><i style="background:var(--cinza)"></i>Sem atualização ou fora do horário</li>
           </ul>
+          <div class="camada-agua">
+            <label><input type="checkbox" id="camada-agua"> Mostrar os pontos de coleta do IMA</label>
+            <ul class="legenda legenda-agua" id="legenda-agua" hidden aria-label="Legenda dos pontos de coleta">
+              <li><i class="redondo" style="background:var(--ok)"></i>Água própria</li>
+              <li><i class="redondo" style="background:var(--vermelho)"></i>Água imprópria</li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>

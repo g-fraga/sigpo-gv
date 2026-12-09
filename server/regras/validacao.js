@@ -1,34 +1,13 @@
-// Validações e escopo de acesso usados pelas rotas dos painéis.
-// Toda regra de permissão fica no servidor: o navegador só mostra o que a API deixa ver.
-import { query } from '../db.js';
+// Validações usadas pelas rotas. Toda regra de permissão fica no servidor:
+// o navegador só mostra o que a API deixa ver.
+import { REGIOES } from '../dados/catalogo.js';
+import { normUsuario, normPosto } from '../dados/normalizar.js';
 
 // Erro com status HTTP. As rotas lançam ErroHttp e o servidor responde { erro: mensagem }.
 export class ErroHttp extends Error {
   constructor(status, mensagem) { super(mensagem); this.status = status; }
 }
 export const falha = (status, mensagem) => { throw new ErroHttp(status, mensagem); };
-
-// Região que o usuário pode ver: o supervisor fica preso à dele; o administrador escolhe (ou vê todas).
-export function regiaoPermitida(usuario, pedida) {
-  if (usuario.perfil === 'supervisor') return usuario.regiao_id;
-  if (usuario.perfil === 'admin') return pedida || null;
-  return falha(403, 'Seu perfil não tem acesso a esta função.');
-}
-
-export async function postoNoEscopo(usuario, postoId) {
-  const id = inteiro(postoId, 'Posto');
-  const [p] = await query(`SELECT p.id, p.codigo, p.nome, p.tipo, p.ativo, pr.nome AS praia, pr.regiao_id
-    FROM postos p JOIN praias pr ON pr.id = p.praia_id WHERE p.id = $1`, [id]);
-  if (!p) falha(404, 'Posto não encontrado.');
-  if (usuario.perfil === 'supervisor' && p.regiao_id !== usuario.regiao_id) falha(403, 'Este posto não pertence à sua região.');
-  return p;
-}
-
-export function inteiro(valor, nome = 'Valor') {
-  const n = Number(valor);
-  if (!Number.isInteger(n) || n <= 0) falha(400, `${nome} inválido.`);
-  return n;
-}
 
 export function texto(valor, nome, { min = 1, max = 500, opcional = false } = {}) {
   const t = String(valor ?? '').trim();
@@ -55,5 +34,41 @@ export function hora(valor, nome = 'Horário') {
   return s;
 }
 
+export function regiao(valor) {
+  if (!valor) return null;
+  return opcao(String(valor), 'Região', REGIOES.map((r) => r.id));
+}
+
+// Posto que existe no catálogo/planilha.
+export function posto(valor, postos, nome = 'Posto') {
+  const codigo = normPosto(valor);
+  const p = postos.find((x) => x.codigo === codigo);
+  if (!p) falha(400, `${nome} inválido.`);
+  return p;
+}
+
+// Usuário de guarda-vidas: 4 a 8 dígitos (digitado no teclado do terminal).
+// Administração e supervisão: letras, números, ponto, hífen ou sublinhado.
+export function usuarioNovo(valor, perfil) {
+  const u = normUsuario(valor);
+  if (perfil === 'guarda_vidas') {
+    if (!/^\d{4,8}$/.test(u)) falha(400, 'Usuário de guarda-vidas: de 4 a 8 números (é o que ele digita no teclado do terminal).');
+  } else if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(u)) {
+    falha(400, 'Usuário: de 3 a 30 caracteres, só letras sem acento, números, ponto, hífen ou sublinhado.');
+  }
+  return u;
+}
+
+// Senha de guarda-vidas: 6 a 8 números (o teclado só tem números).
+// Administração e supervisão: pelo menos 8 caracteres.
+export function senhaNova(valor, perfil) {
+  const s = String(valor ?? '');
+  if (perfil === 'guarda_vidas') {
+    if (!/^\d{6,8}$/.test(s)) falha(400, 'Senha de guarda-vidas: de 6 a 8 números, para poder digitar no teclado do terminal.');
+  } else if (s.length < 8 || s.length > 72) {
+    falha(400, 'Senha: de 8 a 72 caracteres.');
+  }
+  return s;
+}
+
 export const somaDias = (d, n) => new Date(new Date(d + 'T12:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
-export const TIPOS_REGISTRO = ['apresentacao', 'intervalo', 'retorno', 'saida'];

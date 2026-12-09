@@ -81,10 +81,9 @@
   });
 
   api('/api/admin/postos').then((d) => {
-    postos = d.postos; ligado = d.ajuste;
-    document.getElementById('aviso').textContent = ligado
-      ? 'Ajuste ligado. As posições salvas continuam valendo quando a demonstração é recriada. Para levar ao GitHub, baixe o postos.csv e substitua o arquivo server/catalogo/postos.csv.'
-      : 'Neste servidor o ajuste está desligado (as contas de demonstração são públicas). Faça os ajustes no seu computador, com npm run dev.';
+    postos = d.postos.map((p) => ({ ...p, praia_nome: p.praia, posto: p.nome, precisao: p.conferido ? 'conferida' : 'aproximada' }));
+    ligado = true;
+    document.getElementById('aviso').textContent = 'Cada posição salva vai para a aba "postos" da planilha e passa a valer no site na hora, marcada como conferida. Para guardar também no GitHub, baixe o postos.csv e substitua o arquivo server/catalogo/postos.csv.';
     for (const p of postos) {
       const m = L.marker([p.latitude, p.longitude], { icon: icone(p), draggable: ligado, title: `${p.praia_nome}, ${p.posto}` }).addTo(mapa);
       m.bindPopup(`<strong>${esc(p.praia_nome)}</strong><p>${esc(p.posto)} (${esc(p.codigo)})</p>`);

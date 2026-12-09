@@ -25,7 +25,7 @@
     return dados;
   }
 
-  // Protege textos vindos do banco antes de colocá-los no HTML.
+  // Protege textos vindos do servidor antes de colocá-los no HTML.
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const STATUS = {
@@ -42,12 +42,27 @@
   function frasePosto(p) {
     if (!p.em_horario) return `Funciona das ${p.hora_inicio} às ${p.hora_fim}.`;
     if (p.sem_sinal) return `Sem atualização desde ${p.atualizado}. O terminal do posto está sem sinal.`;
-    if (!p.atualizado) return 'Ainda sem registro hoje.';
+    if (!p.atualizado) return 'Sem registro de presença hoje: não sabemos quantos guarda-vidas estão no posto.';
     return `Atualizado às ${p.atualizado}.`;
   }
 
-  // Quantos guarda-vidas mostrar: em posto sem sinal, o número é o último recebido.
-  const textoEfetivo = (p) => (p.em_horario ? `${p.presentes} de ${p.previsto}` : `0 de ${p.previsto}`);
+  // "2 de 3" quando há previsão para o dia; só "2" quando a escala não informa o previsto.
+  const textoEfetivo = (p) => {
+    if (!p.em_horario) return '–';
+    if (p.sem_informacao) return '?';
+    return p.previsto ? `${p.presentes} de ${p.previsto}` : String(p.presentes);
+  };
 
-  window.SIGPO = { api, esc, STATUS, selo, frasePosto, textoEfetivo };
+  // Balneabilidade (IMA): sempre ícone + texto, nunca só a cor.
+  const AGUA = { propria: 'Própria', impropria: 'Imprópria', suspensa: 'Sem classificação', indefinida: 'Sem classificação' };
+  const ICONE_AGUA = {
+    propria: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    impropria: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    suspensa: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  };
+  const classeAgua = (c) => (c === 'propria' || c === 'impropria' ? c : 'suspensa');
+  const seloAgua = (c) => `<span class="agua agua-${classeAgua(c)}">${ICONE_AGUA[classeAgua(c)]}${AGUA[c] || AGUA.suspensa}</span>`;
+  const dataBr = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
+
+  window.SIGPO = { api, esc, STATUS, selo, frasePosto, textoEfetivo, AGUA, seloAgua, classeAgua, dataBr };
 })();
