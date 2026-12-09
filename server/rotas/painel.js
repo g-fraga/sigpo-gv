@@ -6,6 +6,7 @@ import { agora } from '../relogio.js';
 import { situacaoDosPostos } from '../regras/presenca.js';
 import { exigirPerfil, auditar } from './auth.js';
 import { falha, regiaoPermitida, postoNoEscopo, inteiro, texto, opcao, data as validarData, hora as validarHora, somaDias, TIPOS_REGISTRO } from '../regras/validacao.js';
+import { sincronizarTeclado, statusTeclado, tecladoConfigurado } from '../teclado.js';
 
 const rotas = Router();
 rotas.use(exigirPerfil('admin', 'supervisor'));
@@ -176,7 +177,7 @@ rotas.get('/registros', async (req, res) => {
   const posto = req.query.posto ? inteiro(req.query.posto, 'Posto') : null;
   const busca = req.query.gv ? '%' + String(req.query.gv).trim().slice(0, 60) + '%' : null;
   const tipo = req.query.tipo && [...TIPOS_REGISTRO, 'negada'].includes(req.query.tipo) ? req.query.tipo : null;
-  const origem = req.query.origem && ['nfc', 'manual', 'correcao'].includes(req.query.origem) ? req.query.origem : null;
+  const origem = req.query.origem && ['nfc', 'teclado', 'manual', 'correcao'].includes(req.query.origem) ? req.query.origem : null;
   const registros = await query(`${SQL_REGISTRO}
     WHERE r.hora_leitura >= $1::date AND r.hora_leitura < $2::date + 1 AND r.hora_leitura <= $9::timestamp AND ${FILTRO_REGIAO(3)}
       AND ($4::text IS NULL OR pr.slug = $4) AND ($5::int IS NULL OR p.id = $5) AND ($6::text IS NULL OR g.codigo ILIKE $6 OR g.nome ILIKE $6)
@@ -405,6 +406,29 @@ rotas.get('/terminais', async (req, res) => {
       LEFT JOIN guarda_vidas g ON g.id = r.guarda_vidas_id WHERE r.terminal_id = $1 AND r.hora_leitura >= $2::date ORDER BY r.hora_leitura DESC, r.id DESC LIMIT 8`, [t.id, hoje]);
   }
   res.json({ terminais, terminal: t || null, pulseiras, ultimas });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Terminal com teclado (ESP32): os registros chegam pela planilha do Google
+// ---------------------------------------------------------------------------------------------
+rotas.get('/teclado', async (req, res) => {
+  const regiao = regiaoPermitida(req.usuario, req.query.regiao);
+  const relogio = await agora();
+  const ultimos = await query(`SELECT to_char(r.hora_leitura, 'YYYY-MM-DD') AS data, to_char(r.hora_leitura, 'DD/MM') AS dia, to_char(r.hora_leitura, 'HH24:MI') AS hora,
+      r.tipo, r.situacao, r.observacoes, g.codigo, g.nome, p.nome AS posto, pr.nome AS praia, pr.regiao_id
+    FROM registros r JOIN postos p ON p.id = r.posto_id JOIN praias pr ON pr.id = p.praia_id LEFT JOIN guarda_vidas g ON g.id = r.guarda_vidas_id
+    WHERE r.origem = 'teclado' AND r.hora_leitura <= $2::timestamp AND ${FILTRO_REGIAO(1)}
+    ORDER BY r.hora_leitura DESC, r.id DESC LIMIT 8`, [regiao, relogio.ts]);
+  const [{ n }] = await query(`SELECT COUNT(*)::int AS n FROM registros r JOIN postos p ON p.id = r.posto_id JOIN praias pr ON pr.id = p.praia_id
+    WHERE r.origem = 'teclado' AND r.hora_leitura >= $2::date AND r.hora_leitura <= $3::timestamp AND ${FILTRO_REGIAO(1)}`, [regiao, relogio.data, relogio.ts]);
+  res.json({ ...(await statusTeclado()), hoje: n, data_hoje: relogio.data, ultimos });
+});
+
+rotas.post('/teclado/buscar', async (req, res) => {
+  if (!tecladoConfigurado()) falha(409, 'O terminal com teclado ainda não está ligado à planilha.');
+  const r = await sincronizarTeclado();
+  if (r.erro) falha(502, r.erro);
+  res.json({ mensagem: r.importados ? `${r.importados} ${r.importados === 1 ? 'registro novo veio' : 'registros novos vieram'} da planilha.` : 'Nenhum registro novo na planilha.' });
 });
 
 async function terminalNoEscopo(u, id) {

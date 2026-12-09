@@ -24,7 +24,7 @@ P.iniciar(async () => {
             { titulo: 'Posto', html: (r) => `${esc(r.praia)}, ${esc(r.posto)}` },
             { titulo: 'Origem', html: (r) => esc(nome('origem', r.origem)) },
             { titulo: 'Situação', html: (r) => `${seloDe('situacaoRegistro', r.situacao)}${r.sincronizado ? '' : ' ' + selo('Aguardando sincronização', 'atencao')}${r.em_revisao ? ' ' + selo('Em revisão', 'info') : ''}
-              ${r.sincronizado && r.recebida && r.origem === 'nfc' ? '' : r.recebida ? `<small>Recebido ${r.recebida}</small>` : ''}${r.justificativa ? `<small>${esc(r.justificativa)}</small>` : ''}` },
+              ${r.sincronizado && r.recebida && ['nfc', 'teclado'].includes(r.origem) ? '' : r.recebida ? `<small>Recebido ${r.recebida}</small>` : ''}${r.justificativa ? `<small>${esc(r.justificativa)}</small>` : ''}` },
             { titulo: 'Ações', classe: 'acoes', html: (r) => (r.situacao === 'valido' && !r.em_revisao ? `<a class="botao-pequeno" href="/painel/minhas-revisoes?registro=${r.id}">Pedir revisão</a>` : '') },
           ], d.registros, 'Nenhum registro no período.')}
         </section>

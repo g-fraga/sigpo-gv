@@ -117,7 +117,7 @@ CREATE TABLE registros (
   hora_leitura TIMESTAMP NOT NULL,     -- relógio do terminal
   hora_recebida TIMESTAMP,             -- relógio do servidor (vazio enquanto está guardado no terminal sem sinal)
   sincronizado BOOLEAN NOT NULL DEFAULT TRUE,
-  origem TEXT NOT NULL CHECK (origem IN ('nfc', 'manual', 'correcao')),
+  origem TEXT NOT NULL CHECK (origem IN ('nfc', 'teclado', 'manual', 'correcao')),  -- teclado: terminal ESP32, pela planilha
   situacao TEXT NOT NULL DEFAULT 'valido' CHECK (situacao IN ('valido', 'repique', 'negado', 'corrigido')),
   observacoes TEXT,
   justificativa TEXT,

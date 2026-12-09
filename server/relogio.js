@@ -50,3 +50,27 @@ export async function agora() {
 export function carimbo(data, minutos) {
   return data + ' ' + minParaHora(minutos) + ':00';
 }
+
+// Converte um instante real (em milissegundos) para um carimbo do banco.
+// O que aconteceu no dia da demonstração segue o relógio simulado, como se tivesse sido lido no terminal
+// naquele momento (antes do início do relógio, a diferença é descontada das 10:30). Assim nada fica
+// "no futuro" e invisível. O que é de dias anteriores fica com a data e a hora reais.
+// Usado pelos registros que chegam do terminal com teclado (ESP32), que tem relógio de verdade.
+export async function horaDaDemonstracao(ms) {
+  if (!cache) await carregarRelogio();
+  if (ms >= cache.inicioReal || horaReal(ms).slice(0, 10) === cache.data) {
+    const minutos = Math.max(0, Math.min(23 * 60 + 59, cache.inicioMin + (ms - cache.inicioReal) / 60000));
+    return cache.data + ' ' + minParaHora(minutos) + ':' + doisDigitos(Math.floor((minutos % 1) * 60));
+  }
+  return horaReal(ms);
+}
+
+// Data e hora reais em Florianópolis, no formato do banco ("2026-12-09 14:05:00").
+export function horaReal(ms) {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const p = Object.fromEntries(partes.map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+}

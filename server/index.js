@@ -14,6 +14,7 @@ import rotasAdmin, { ajusteLigado } from './rotas/admin.js';
 import rotasPainel from './rotas/painel.js';
 import rotasGV from './rotas/gv.js';
 import { ErroHttp } from './regras/validacao.js';
+import { iniciarSincronizacaoTeclado } from './teclado.js';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORTA = Number(process.env.PORT) || 3000;
@@ -140,4 +141,6 @@ await garantirDemonstracao();
 app.listen(PORTA, () => {
   console.log(`SIGPO-GV Web em http://localhost:${PORTA}  (banco: ${tipoBanco()})`);
   if (ajusteLigado()) console.log('Ajuste de posições dos postos ligado: entre como admin e abra /painel/posicoes');
+  // Terminal com teclado (ESP32): busca os registros na planilha do Google a cada minuto.
+  iniciarSincronizacaoTeclado({ antes: garantirDemonstracao });
 });

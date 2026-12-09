@@ -17,7 +17,7 @@ Portal das praias de Florianópolis com os postos de guarda-vidas e o efetivo em
 | Conta | O que olhar |
 |---|---|
 | `admin@sigpo.demo` (Administração) | **Visão geral** da cidade, cadastros de postos, guarda-vidas, pulseiras e escalas, e a **Auditoria**. |
-| `supervisor@sigpo.demo` (Supervisão, região Leste) | **Minha região**, **Registros de presença** com as ausências do dia, **Alertas** e o **Terminal simulado**: escolha o GV 0388 (Joaquina, Posto Pinheirinho) e simule a pulseira para ver a pendência sumir. |
+| `supervisor@sigpo.demo` (Supervisão, região Leste) | **Minha região**, **Registros de presença** com as ausências do dia, **Alertas** e **Terminais** (parte do terminal simulado): escolha o GV 0388 (Joaquina, Posto Pinheirinho) e simule a pulseira para ver a pendência sumir. |
 | `gv0417@sigpo.demo` (Guarda-vidas) | **Início**, **Minha escala**, **Meus registros** e **Pedidos de revisão**. |
 
 Para ver a proteção de acesso, entre como supervisão e tente abrir `/painel/guarda-vidas`: a página responde "Acesso não permitido".
@@ -46,14 +46,15 @@ Depois do login, cada perfil vai direto para o seu painel. O servidor confere o 
 
 | Perfil | Vê | Pode fazer |
 |---|---|---|
-| **Administração** (`admin@sigpo.demo`) | Todas as regiões | Visão geral com filtros e mapa; cadastrar, editar e desativar postos (o histórico fica); cadastrar guarda-vidas e definir o posto base; vincular, bloquear, substituir e desativar pulseiras (uma ativa por pessoa, sem código repetido); criar e alterar escalas (cada alteração é uma nova versão com justificativa), ver conflitos e quem está sem alocação; registros, alertas, revisões, terminal simulado; auditoria e "Recriar demonstração" |
-| **Supervisão** (`supervisor@sigpo.demo`, região Leste) | Só a própria região | Visão da região; consultar escalas; registros de entrada e saída com ausências e inconsistências; registro manual com justificativa; corrigir registro (o original fica no histórico); tratar alertas com histórico das providências; responder pedidos de revisão; terminal simulado |
+| **Administração** (`admin@sigpo.demo`) | Todas as regiões | Visão geral com filtros e mapa; cadastrar, editar e desativar postos (o histórico fica); cadastrar guarda-vidas e definir o posto base; vincular, bloquear, substituir e desativar pulseiras (uma ativa por pessoa, sem código repetido); criar e alterar escalas (cada alteração é uma nova versão com justificativa), ver conflitos e quem está sem alocação; registros, alertas, revisões, terminais (teclado e simulado); auditoria e "Recriar demonstração" |
+| **Supervisão** (`supervisor@sigpo.demo`, região Leste) | Só a própria região | Visão da região; consultar escalas; registros de entrada e saída com ausências e inconsistências; registro manual com justificativa; corrigir registro (o original fica no histórico); tratar alertas com histórico das providências; responder pedidos de revisão; terminais (teclado e simulado) |
 | **Guarda-vidas** (`gv0417@sigpo.demo`) | Só os próprios dados | Início com posto, escala e situação de hoje; minha escala (próximos dias, últimos 14 dias e alterações); meus registros (incluindo os que aguardam sincronização); pedir revisão e acompanhar a resposta |
 
 Regras que valem para todos:
 - Nada é apagado: correções e respostas criam registros novos e o original fica marcado.
 - Toda alteração relevante vai para a auditoria com o nome de quem fez.
 - Uma ausência de registro aparece como pendência para verificar, nunca como falta automática.
+- O **terminal com teclado** (ESP32) grava cada entrada e saída numa planilha do Google; o servidor busca os registros novos a cada minuto (variáveis `PLANILHA_URL` e `PLANILHA_CHAVE`). O número digitado é o do guarda-vidas (0417 = GV 0417); um número que não é de ninguém cadastrado aparece como aviso e não entra na presença.
 - O **terminal simulado** faz o papel do leitor NFC: identifica a pulseira, ignora leitura repetida em menos de 1 minuto, recusa pulseira bloqueada e, sem sinal, guarda a leitura no aparelho até a conexão voltar.
 - Novas regiões e novos supervisores cabem na estrutura (tabelas `regioes` e `usuarios.regiao_id`), sem mudar o código.
 

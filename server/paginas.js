@@ -53,7 +53,7 @@ export const PAINEL = {
   registros: { titulo: 'Registros de presença', perfis: OPERACAO, js: 'registros' },
   alertas: { titulo: 'Alertas', perfis: OPERACAO, js: 'alertas' },
   revisoes: { titulo: 'Pedidos de revisão', perfis: OPERACAO, js: 'revisoes' },
-  terminal: { titulo: 'Terminal simulado', perfis: OPERACAO, js: 'terminal' },
+  terminal: { titulo: 'Terminais', perfis: OPERACAO, js: 'terminal' },
   auditoria: { titulo: 'Auditoria', perfis: ADM, js: 'auditoria' },
   posicoes: { perfis: ADM, pagina: 'posicoes' },
   meu: { titulo: 'Início', perfis: GV, js: 'gv-inicio' },

@@ -1,14 +1,44 @@
-// Terminal simulado: faz o papel do leitor NFC instalado na guarita.
-// As leituras seguem o mesmo caminho de um terminal real: identificam a pulseira, evitam leitura repetida
-// e, sem sinal, ficam guardadas no aparelho até a conexão voltar.
+// Terminais dos postos.
+// - Terminal com teclado (ESP32): o guarda-vidas digita número e senha; o registro vai para uma planilha
+//   do Google e o servidor busca os novos a cada minuto. Esta tela mostra o que chegou.
+// - Terminal simulado: faz o papel do leitor NFC instalado na guarita. As leituras seguem o mesmo caminho
+//   de um terminal real: identificam a pulseira, evitam leitura repetida e, sem sinal, ficam guardadas.
 P.iniciar(async () => {
   const { api, esc, selo, nome } = P;
-  let dados = null; let tipo = 'apresentacao'; let terminalId = '';
+  let dados = null; let teclado = null; let tipo = 'apresentacao'; let terminalId = '';
 
   P.app.innerHTML = `
-    <p class="aviso aviso-info">Esta tela substitui o leitor NFC do posto na demonstração. Escolha o tipo de leitura e "aproxime" a pulseira de alguém escalado no posto.</p>
+    <div id="teclado">${P.estado('carregando', 'Carregando o terminal com teclado...')}</div>
+    <h2 class="titulo-parte">Terminal simulado (pulseira)</h2>
+    <p class="aviso aviso-info">Esta parte substitui o leitor NFC do posto na demonstração. Escolha o tipo de leitura e "aproxime" a pulseira de alguém escalado no posto.</p>
     <form class="barra-filtros" id="filtros"><label>Terminal<select name="terminal" id="sel-terminal"></select></label></form>
     <div id="resultado">${P.estado('carregando', 'Carregando terminais...')}</div>`;
+
+  // Há quanto tempo o servidor buscou a planilha, em palavras.
+  const haQuanto = (s) => (s < 60 ? 'há menos de 1 minuto' : s < 3600 ? `há ${Math.round(s / 60)} min` : `há ${Math.round(s / 3600)} h`);
+
+  function desenharTeclado() {
+    const t = teclado;
+    const estado = !t.configurado ? selo('Não ligado', 'neutro') : t.erro ? selo('Erro na última busca', 'perigo') : selo('Ligado à planilha', 'ok');
+    const corpo = !t.configurado
+      ? `<p>O aparelho grava cada entrada e saída numa planilha do Google. Para o site buscar esses registros, configure no servidor as variáveis <code>PLANILHA_URL</code> (o link do Apps Script que termina em /exec) e <code>PLANILHA_CHAVE</code> (a chave secreta do terminal).</p>`
+      : `<p>O guarda-vidas digita o número e a senha no teclado do posto. O registro vai para a planilha e o site busca os novos a cada minuto${t.ultima_busca_seg != null ? ` (última busca ${haQuanto(t.ultima_busca_seg)})` : ''}.
+           Hoje: <strong>${t.hoje} ${t.hoje === 1 ? 'registro' : 'registros'}</strong> pelo teclado.</p>
+         ${t.erro ? `<p class="aviso aviso-perigo">${esc(t.erro)}</p>` : ''}
+         ${t.avisos.length ? `<ul class="lista-avisos">${t.avisos.map((a) => `<li class="aviso-item aviso-atencao"><p>${esc(a)}</p></li>`).join('')}</ul>` : ''}
+         <p><button type="button" class="botao botao-secundario" data-buscar>Buscar agora</button></p>`;
+    const ultimos = t.ultimos.length
+      ? `<h3>Últimos registros do teclado</h3>
+         <ul class="lista-simples">${t.ultimos.map((r) => `<li><span class="hora">${r.data === t.data_hoje ? r.hora : r.dia}</span><span>
+           <strong>${esc(r.codigo || 'Número desconhecido')}</strong> ${esc(r.nome || '')}: ${esc(nome('tipo', r.tipo))}
+           ${r.situacao !== 'valido' ? selo(nome('situacaoRegistro', r.situacao), r.situacao === 'negado' ? 'perigo' : 'neutro') : ''}
+           <small>${esc(r.praia)}, ${esc(r.posto)}${r.situacao !== 'valido' && r.observacoes ? `. ${esc(r.observacoes)}` : ''}</small></span></li>`).join('')}</ul>`
+      : (t.configurado ? P.estado('vazio', 'Nenhum registro do teclado ainda.') : '');
+    document.getElementById('teclado').innerHTML = `<section class="bloco">
+      <div class="bloco-topo"><h2>Terminal com teclado <small>ESP32 e teclado 4x4, pela planilha do Google</small></h2>${estado}</div>
+      ${corpo}${ultimos}
+    </section>`;
+  }
 
   function desenhar() {
     const t = dados.terminal;
@@ -58,6 +88,13 @@ P.iniciar(async () => {
 
   P.app.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-buscar')) {
+      b.disabled = true; b.textContent = 'Buscando na planilha...';
+      try { const r = await api('/api/painel/teclado/buscar', { method: 'POST', body: {} }); P.mensagem('sucesso', r.mensagem); }
+      catch (e) { P.mensagem('erro', e.message); }
+      await carregarTeclado();
+      return;
+    }
     if (b.dataset.tipo) { tipo = b.dataset.tipo; document.querySelectorAll('.terminal-tipo').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
     if (b.dataset.chip) ler(b.dataset.chip);
     if (b.dataset.sinal) {
@@ -75,9 +112,15 @@ P.iniciar(async () => {
   });
   P.app.addEventListener('change', (ev) => { if (ev.target.id === 'sel-terminal') { terminalId = ev.target.value; carregar(); } });
 
+  async function carregarTeclado() {
+    try { teclado = await api('/api/painel/teclado'); desenharTeclado(); }
+    catch (e) { document.getElementById('teclado').innerHTML = P.estado('erro', e.message); }
+  }
   async function carregar() {
     try { dados = await api('/api/painel/terminais' + P.qs({ terminal: terminalId })); terminalId = dados.terminal?.id || ''; desenhar(); }
     catch (e) { document.getElementById('resultado').innerHTML = P.estado('erro', e.message); }
   }
-  await carregar();
+  await Promise.all([carregarTeclado(), carregar()]);
+  // O teclado pode mandar registros a qualquer momento: a lista se atualiza sozinha.
+  setInterval(carregarTeclado, 30_000);
 });

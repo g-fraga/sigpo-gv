@@ -35,6 +35,8 @@
             </ol>
             <p>Uma leitura de pulseira comprova o momento em que o guarda-vidas passou pelo terminal, não que ele continua no posto. Por isso o site sempre informa de quando é o dado. O sistema é de gestão operacional, não de controle de jornada de trabalho, e uma ausência de registro nunca vira falta automaticamente: a supervisão verifica antes.</p>
             <p>Neste protótipo não há pulseiras de verdade. A leitura é simulada pela área da equipe, que usa o mesmo caminho que um terminal real usaria.</p>
+            <h3>Terminal com teclado</h3>
+            <p>Também existe um terminal físico, montado com um ESP32, um teclado 4x4 e uma tela LCD. O guarda-vidas digita o número dele e uma senha; o aparelho confere a senha e manda o registro para uma planilha do Google. O site busca os registros novos dessa planilha a cada minuto e trata cada um como uma leitura do terminal do posto. A senha nunca sai do aparelho, e um número que não é de um guarda-vidas cadastrado não entra no site.</p>
           </section>
 
           <section id="dados">
@@ -55,6 +57,7 @@
               <li>Servidor em Node.js com Express.</li>
               <li>Banco de dados PostgreSQL (PGlite no computador de desenvolvimento).</li>
               <li>Mapa com Leaflet e dados do OpenStreetMap.</li>
+              <li>Terminal com teclado: ESP32 programado no Arduino IDE, Google Sheets e Apps Script.</li>
             </ul>
             <p>Desenvolvido por Gustavo Fraga. O código-fonte está no <a href="https://github.com/g-fraga/sigpo-gv">GitHub</a>.</p>
           </section>

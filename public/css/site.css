@@ -369,7 +369,9 @@ input:focus-visible, select:focus-visible { outline: 3px solid var(--amarelo); o
 @media (max-width: 560px) { .numeros-painel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .bloco { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px 20px; margin-bottom: 16px; }
-.bloco h2 { font-size: 1.45rem; margin-bottom: 10px; display: flex; align-items: baseline; gap: 8px; }
+.bloco h2 { font-size: 1.45rem; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.bloco code { font-size: .9em; background: var(--espuma); padding: 1px 5px; border-radius: 4px; }
+.titulo-parte { font-size: 1.45rem; margin: 28px 0 12px; }
 .bloco h2 small { font-family: var(--fonte); font-size: .9rem; font-weight: 500; color: var(--tinta-2); }
 .bloco-nota { color: var(--tinta-2); font-size: .92rem; margin-top: -4px; }
 .bloco-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }

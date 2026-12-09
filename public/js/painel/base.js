@@ -8,12 +8,12 @@
     admin: [
       ['Hoje', [['/painel/admin', 'Visão geral'], ['/painel/alertas', 'Alertas'], ['/painel/registros', 'Registros de presença'], ['/painel/revisoes', 'Pedidos de revisão']]],
       ['Cadastros', [['/painel/postos', 'Postos'], ['/painel/guarda-vidas', 'Guarda-vidas'], ['/painel/pulseiras', 'Pulseiras'], ['/painel/escalas', 'Escalas']]],
-      ['Ferramentas', [['/painel/terminal', 'Terminal simulado'], ['/painel/posicoes', 'Posição dos postos'], ['/painel/auditoria', 'Auditoria']]],
+      ['Ferramentas', [['/painel/terminal', 'Terminais'], ['/painel/posicoes', 'Posição dos postos'], ['/painel/auditoria', 'Auditoria']]],
     ],
     supervisor: [
       ['Hoje', [['/painel/supervisao', 'Minha região'], ['/painel/alertas', 'Alertas'], ['/painel/registros', 'Registros de presença'], ['/painel/revisoes', 'Pedidos de revisão']]],
       ['Planejamento', [['/painel/escalas', 'Escalas']]],
-      ['Ferramentas', [['/painel/terminal', 'Terminal simulado']]],
+      ['Ferramentas', [['/painel/terminal', 'Terminais']]],
     ],
     guarda_vidas: [
       ['', [['/painel/meu', 'Início'], ['/painel/minha-escala', 'Minha escala'], ['/painel/meus-registros', 'Meus registros'], ['/painel/minhas-revisoes', 'Pedidos de revisão']]],
@@ -25,13 +25,13 @@
     '/painel/admin': 'Como está a operação em toda a cidade agora: quem já chegou aos postos e o que precisa de atenção.',
     '/painel/supervisao': 'Como está a sua região agora: quem já chegou aos postos e o que precisa de atenção.',
     '/painel/alertas': 'Situações que precisam de alguém olhar, como um guarda-vidas que não confirmou presença ou um terminal sem sinal. Registre o que foi feito em cada uma.',
-    '/painel/registros': 'Cada vez que um guarda-vidas passa a pulseira no posto, ou a supervisão registra à mão, aparece uma linha aqui.',
+    '/painel/registros': 'Cada vez que um guarda-vidas passa a pulseira ou digita a senha no teclado do posto, ou a supervisão registra à mão, aparece uma linha aqui.',
     '/painel/revisoes': 'Pedidos dos guarda-vidas para corrigir um registro. Analise e responda.',
     '/painel/postos': 'Onde fica cada posto, em que horário funciona e quantas pessoas precisa.',
     '/painel/guarda-vidas': 'As pessoas cadastradas, o posto de cada uma e o histórico de presença.',
     '/painel/pulseiras': 'Cada guarda-vidas tem uma pulseira com chip para registrar presença. Aqui você entrega, bloqueia ou troca.',
     '/painel/escalas': 'Quem trabalha em cada posto, em cada dia. Toda mudança fica guardada com o motivo.',
-    '/painel/terminal': 'Faz o papel do aparelho instalado no posto: escolha a pessoa e simule a pulseira encostando no leitor.',
+    '/painel/terminal': 'Os aparelhos dos postos: o terminal com teclado (ESP32), que manda os registros pela planilha, e o terminal simulado de pulseira.',
     '/painel/auditoria': 'Tudo o que foi alterado no sistema, com quem fez e quando.',
     '/painel/meu': 'O seu dia de hoje e os seus últimos registros.',
     '/painel/minha-escala': 'Os dias e horários em que você está escalado.',
@@ -43,10 +43,10 @@
   // Nomes amigáveis dos códigos do banco.
   const NOMES = {
     tipo: { apresentacao: 'Apresentação', intervalo: 'Intervalo', retorno: 'Retorno', saida: 'Saída', negada: 'Leitura negada' },
-    origem: { nfc: 'Pulseira', manual: 'Manual', correcao: 'Correção' },
+    origem: { nfc: 'Pulseira', teclado: 'Teclado', manual: 'Manual', correcao: 'Correção' },
     situacaoRegistro: { valido: 'Válido', repique: 'Repetido', negado: 'Negado', corrigido: 'Corrigido' },
     situacaoAlerta: { aberto: 'Aberto', reconhecido: 'Em tratamento', resolvido: 'Resolvido', descartado: 'Descartado' },
-    tipoAlerta: { pendente: 'Pendência', offline: 'Terminal sem sinal', escala: 'Escala alterada', abaixo: 'Efetivo abaixo', pulseira: 'Pulseira' },
+    tipoAlerta: { pendente: 'Pendência', offline: 'Terminal sem sinal', escala: 'Escala alterada', abaixo: 'Efetivo abaixo', pulseira: 'Pulseira', teclado: 'Teclado' },
     situacaoPessoa: { presentes: 'No posto', intervalo: 'Intervalo', transito: 'Deslocamento', pendentes: 'Pendente', aguardando: 'Aguardando turno', sairam: 'Encerrou' },
     situacaoPulseira: { ativa: 'Ativa', bloqueada: 'Bloqueada', inativa: 'Inativa', substituida: 'Substituída' },
     revisao: { aberto: 'Aguardando análise', aceito: 'Aceito', recusado: 'Recusado' },

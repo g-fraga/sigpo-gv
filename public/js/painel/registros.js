@@ -13,7 +13,7 @@ P.iniciar(async (u) => {
       <label>Posto<select name="posto">${P.opcoesPostos(op.postos, '', { soAtivos: false })}</select></label>
       <label>Profissional<input type="search" name="gv" placeholder="Matrícula ou nome"></label>
       <label>Tipo<select name="tipo"><option value="">Todos</option>${[...TIPOS, 'negada'].map((t) => `<option value="${t}">${nome('tipo', t)}</option>`).join('')}</select></label>
-      <label>Origem<select name="origem"><option value="">Todas</option><option value="nfc">Pulseira</option><option value="manual">Manual</option><option value="correcao">Correção</option></select></label>
+      <label>Origem<select name="origem"><option value="">Todas</option><option value="nfc">Pulseira</option><option value="teclado">Teclado</option><option value="manual">Manual</option><option value="correcao">Correção</option></select></label>
       <span class="empurra"></span>
       <button class="botao" type="button" id="manual">Novo registro manual</button>
     </form>
