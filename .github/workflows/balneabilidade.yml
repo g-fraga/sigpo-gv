@@ -1,0 +1,31 @@
+# Atualização periódica do boletim de balneabilidade (IMA), de graça, pelo GitHub Actions.
+# O site já busca o boletim sozinho a cada 6 horas enquanto está no ar. Como o plano gratuito do
+# Render "dorme" sem visitas, este agendamento acorda o site e pede uma busca algumas vezes por dia.
+#
+# Para ligar: no GitHub, Settings > Secrets and variables > Actions > New repository secret,
+# crie IMA_SINC_CHAVE com o mesmo valor da variável IMA_SINC_CHAVE do Render.
+# Sem o segredo, o agendamento não faz nada.
+name: Boletim de balneabilidade (IMA)
+
+on:
+  schedule:
+    - cron: '17 9,15,21 * * *'   # 06:17, 12:17 e 18:17 em Florianópolis (UTC−3)
+  workflow_dispatch:
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pedir ao site para buscar o boletim
+        env:
+          CHAVE: ${{ secrets.IMA_SINC_CHAVE }}
+          SITE: https://sigpo-gv.onrender.com
+        run: |
+          if [ -z "$CHAVE" ]; then
+            echo "Segredo IMA_SINC_CHAVE não configurado: nada a fazer."
+            exit 0
+          fi
+          # A primeira chamada pode demorar enquanto o site acorda.
+          curl -sS --retry 3 --retry-delay 20 --max-time 120 "$SITE/api/status" > /dev/null || true
+          curl -fsS --max-time 120 -X POST -H "Authorization: Bearer $CHAVE" "$SITE/api/balneabilidade/sincronizar"
+          echo

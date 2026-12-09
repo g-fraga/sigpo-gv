@@ -1,23 +1,24 @@
-// Formulário de login.
+// Formulário de login (usuário e senha da aba "usuarios" da planilha).
 (() => {
   const { api } = window.SIGPO;
   const form = document.getElementById('form-entrar');
   const erro = document.getElementById('erro');
 
-  document.querySelectorAll('[data-email]').forEach((b) => b.addEventListener('click', () => {
-    form.email.value = b.dataset.email;
-    form.senha.value = 'demo1234';
+  // Contas de teste (só aparecem quando o site está sem a planilha, com dados fictícios).
+  document.querySelectorAll('[data-usuario]').forEach((b) => b.addEventListener('click', () => {
+    form.usuario.value = b.dataset.usuario;
+    form.senha.value = b.dataset.senha;
     form.querySelector('button[type=submit]').focus();
   }));
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     erro.textContent = '';
-    if (!form.email.value || !form.senha.value) { erro.textContent = 'Informe e-mail e senha.'; return; }
+    if (!form.usuario.value.trim() || !form.senha.value) { erro.textContent = 'Informe usuário e senha.'; return; }
     const botao = form.querySelector('button[type=submit]');
     botao.disabled = true; botao.textContent = 'Entrando...';
     try {
-      await api('/api/auth/entrar', { method: 'POST', body: { email: form.email.value, senha: form.senha.value } });
+      await api('/api/auth/entrar', { method: 'POST', body: { usuario: form.usuario.value.trim(), senha: form.senha.value } });
       location.href = '/painel';
     } catch (e) {
       erro.textContent = e.message;

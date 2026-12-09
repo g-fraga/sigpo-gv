@@ -3,14 +3,26 @@
         <p class="trilha"><a href="/praias">Praias e postos</a> / {{regiao}}</p>
         <h1>{{praia}}</h1>
         <p id="agora" role="status">Carregando a situação dos postos...</p>
-        <dl class="resumo-praia" id="resumo"></dl>
       </div>
     </section>
 
-    <section class="secao">
+    <section class="secao secao-praia-resumo">
+      <div class="interno lado-a-lado">
+        <article class="bloco-praia" aria-labelledby="titulo-gv">
+          <h2 id="titulo-gv">Guarda-vidas no posto agora</h2>
+          <div id="resumo-gv"><p class="estado estado-carregando">Carregando...</p></div>
+        </article>
+        <article class="bloco-praia" aria-labelledby="titulo-agua">
+          <h2 id="titulo-agua">Balneabilidade (IMA)</h2>
+          {{{agua}}}
+        </article>
+      </div>
+    </section>
+
+    <section class="secao secao-espuma" id="secao-postos" aria-labelledby="titulo-postos">
       <div class="interno praia-grade">
         <div>
-          <h2 class="visualmente-oculto">Postos de guarda-vidas</h2>
+          <h2 id="titulo-postos">Postos desta praia</h2>
           <div class="postos" id="postos"></div>
         </div>
         <div class="mapa" id="mapa" role="region" aria-label="Mapa dos postos desta praia"></div>

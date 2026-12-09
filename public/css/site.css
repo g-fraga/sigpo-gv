@@ -613,3 +613,99 @@ a.cartao-numero small { color: var(--mar-2); font-weight: 600; text-decoration: 
 }
 @media (max-width: 420px) { .app-relogio { display: none; } }
 .rodape-nota a { color: var(--branco); }
+
+/* =====================================================================
+   Balneabilidade (IMA)
+   ===================================================================== */
+/* Selo da água: sempre ícone + texto. Contraste AA conferido (6,6:1; 6,3:1; 7,5:1). */
+.agua { display: inline-flex; align-items: center; gap: .35em; padding: .22em .65em .22em .5em; border-radius: 999px; font-weight: 600; font-size: .9rem; line-height: 1.3; white-space: nowrap; }
+.agua svg { width: 1em; height: 1em; flex: none; }
+.agua-propria { background: var(--ok-fundo); color: #14603A; }
+.agua-impropria { background: #FCE8E9; color: var(--vermelho-escuro); }
+.agua-suspensa { background: var(--cinza-fundo); color: #3F4C5A; }
+.agua-sem { color: var(--tinta-2); font-size: .9rem; }
+.agua-parcial { display: block; color: var(--tinta-2); font-size: .85rem; margin-top: 2px; }
+
+/* Cabeça da página: números do boletim, faixa da costa e selo da fonte */
+.agua-numeros { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 24px 0 14px; }
+@media (max-width: 480px) { .agua-numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .agua-numeros dd { font-size: 2.3rem; } .agua-numeros dt { font-size: .85rem; } }
+.agua-numeros div { display: flex; flex-direction: column-reverse; gap: 4px; }
+.agua-numeros dt { color: #DCE7F2; font-size: .95rem; }
+.agua-numeros dd { margin: 0; font-family: var(--fonte-titulo); font-weight: 700; font-size: 2.8rem; line-height: 1; }
+.n-propria dd { color: #7FD9A8; }
+.n-impropria dd { color: #FF9A9E; }
+.n-suspensa dd { color: #DCE7F2; }
+.tira-costa { display: flex; gap: 2px; height: 26px; margin: 4px 0 12px; max-width: 760px; }
+.tira-costa i { flex: 1 1 0; min-width: 2px; border-radius: 2px; }
+.tira-costa .t-propria { background: #3FAF77; }
+.tira-costa .t-impropria { background: var(--vermelho); }
+.tira-costa .t-suspensa { background: #8A97A6; }
+.cabeca-pagina .agua-data { font-size: .95rem; color: #DCE7F2; margin: 0 0 16px; }
+.agua-data strong { color: var(--branco); }
+.selo-fonte { display: inline-block; margin: 0; padding: 7px 12px; border: 1px solid currentColor; border-radius: var(--raio); font-size: .92rem; font-weight: 600; line-height: 1.4; }
+.selo-fonte svg { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; margin-right: 6px; }
+.selo-fonte a { color: inherit; }
+.cabeca-pagina .selo-fonte { color: var(--branco); font-size: .92rem; }
+.agua-sem-dado { margin: 20px 0 !important; }
+
+/* Lista de pontos */
+.filtros-agua { margin-bottom: 8px; }
+.filtros-agua select { min-width: 220px; }
+.agua-lista { margin-top: 8px; }
+.agua-regiao { margin-top: 36px; }
+.agua-regiao > h2 { font-size: 1.9rem; margin: 0 0 4px; padding-bottom: 8px; border-bottom: 3px solid var(--mar); }
+.agua-praia { padding: 18px 0 6px; border-bottom: 1px solid var(--linha); }
+.agua-praia-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 10px; }
+.agua-praia-topo h3 { margin: 0; font-size: 1.45rem; }
+.agua-praia-topo h3 a { color: var(--tinta); }
+.agua-praia-topo p { margin: 0; color: var(--tinta-2); font-size: .95rem; }
+.pontos-agua { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.ponto-agua { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; background: var(--branco); border: 1px solid var(--linha); border-left: 5px solid var(--cinza); border-radius: var(--raio); }
+.ponto-agua[data-condicao=propria] { border-left-color: var(--ok); }
+.ponto-agua[data-condicao=impropria] { border-left-color: var(--vermelho); }
+.ponto-agua-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ponto-agua-topo strong { font-size: 1.02rem; }
+.ponto-agua-local { color: var(--tinta-2); line-height: 1.4; }
+.ponto-agua-data { color: var(--cinza); font-size: .85rem; }
+.agua-como { max-width: 820px; }
+.agua-como ul { padding-left: 1.2em; display: grid; gap: 8px; }
+
+/* Página da praia: os dois blocos lado a lado */
+.secao-praia-resumo { padding: 32px 0; }
+.lado-a-lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.bloco-praia { border: 1px solid var(--linha); border-top: 6px solid var(--mar); border-radius: var(--raio); padding: 20px 22px; background: var(--branco); }
+.bloco-praia h2 { font-size: 1.6rem; margin: 0 0 12px; }
+.bloco-praia .pontos-agua { grid-template-columns: 1fr; }
+.bloco-praia .selo-fonte { color: var(--mar-2); margin-top: 8px; }
+.agua-frase { font-weight: 600; margin: 0 0 12px; }
+.agua-frase-impropria { color: var(--vermelho-escuro); }
+.agua-frase-propria { color: #14603A; }
+.agua-nota { color: var(--tinta-2); font-size: .95rem; }
+.posto h3 { font-size: 1.5rem; margin: 0; }
+#secao-postos h2 { margin-top: 0; }
+@media (max-width: 860px) { .lado-a-lado { grid-template-columns: 1fr; } }
+
+/* Início: resumo da água e camada do mapa */
+.agua-inicio { display: grid; gap: 4px; margin-top: 22px; padding: 14px 16px; border: 1px solid rgba(255,255,255,.25); border-left: 6px solid #3FAF77; border-radius: var(--raio); color: var(--branco); text-decoration: none; max-width: 560px; }
+.agua-inicio:hover { background: rgba(255,255,255,.06); }
+.agua-inicio-titulo { font-family: var(--fonte-titulo); font-weight: 700; font-size: 1.25rem; }
+.agua-inicio-texto { color: #DCE7F2; }
+.agua-inicio-ir { color: var(--amarelo); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.camada-agua { padding: 0 14px 12px; color: var(--branco); font-size: .95rem; }
+.camada-agua label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.camada-agua input { width: 18px; height: 18px; accent-color: var(--amarelo); }
+.legenda i.redondo { border-radius: 50%; border: 2px solid #fff; }
+.legenda-agua { margin-top: 6px; padding: 0; }
+
+/* Lista de praias: coluna da água */
+@media (max-width: 640px) {
+  .tabela-praias td:nth-child(5) { grid-column: 1 / -1; }
+}
+
+/* Escalas: lista de guarda-vidas para marcar */
+.marcar-lista { border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px 12px; max-height: 320px; overflow-y: auto; display: grid; gap: 4px; }
+.marcar-lista legend { font-weight: 600; padding: 0 4px; }
+.marcar-lista .marcar { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.marcar-lista small { color: var(--tinta-2); }
+.aviso-info { background: var(--espuma); border-left: 6px solid var(--mar-2); }
+.linha-posto-obs.neutra { color: var(--tinta-2); }

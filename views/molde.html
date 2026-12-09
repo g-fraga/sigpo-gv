@@ -7,6 +7,7 @@
   <meta name="description" content="{{descricao}}">
   <meta name="theme-color" content="#0D2B4E">
   <link rel="icon" href="/assets/img/bandeira.svg" type="image/svg+xml">
+  {{cabecalho-extra}}
   {{estilos}}
   <link rel="stylesheet" href="/assets/css/site.css">
   <script src="/assets/js/comum.js" defer></script>
@@ -16,7 +17,7 @@
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
   <p class="aviso-prototipo">
-    Protótipo acadêmico com dados fictícios. Sem vínculo oficial com o Corpo de Bombeiros Militar de Santa Catarina.
+    {{faixa}}
   </p>
 
   <header class="topo">
@@ -33,6 +34,7 @@
       <nav id="menu" class="menu" aria-label="Principal">
         <a href="/" data-menu="inicio">Início</a>
         <a href="/praias" data-menu="praias">Praias e postos</a>
+        <a href="/balneabilidade" data-menu="balneabilidade">Balneabilidade</a>
         <a href="/seguranca" data-menu="seguranca">Segurança</a>
         <a href="/sobre" data-menu="sobre">Sobre</a>
         <a class="menu-entrar" href="/entrar" data-menu="entrar">Área da equipe</a>
@@ -53,13 +55,14 @@
       <nav class="rodape-links" aria-label="Rodapé">
         <a href="/">Início</a>
         <a href="/praias">Praias e postos</a>
+        <a href="/balneabilidade">Balneabilidade</a>
         <a href="/seguranca">Segurança</a>
         <a href="/entrar">Área da equipe</a>
         <a href="/sobre">Sobre o projeto</a>
       </nav>
       <p class="rodape-nota">
         SIGPO-GV Web é um trabalho de Gustavo Fraga para a disciplina Prática de Programação Web (Análise e Desenvolvimento de Sistemas, FMP). <a href="https://github.com/g-fraga/sigpo-gv">Código no GitHub</a>.
-        Praias e postos seguem uma lista levantada pelo autor, com posições aproximadas no mapa. Pessoas, escalas, horários e números de efetivo são fictícios e servem só para demonstrar o sistema.
+        Praias e postos seguem uma lista levantada pelo autor, com posições aproximadas no mapa. O número de guarda-vidas vem dos registros de presença do terminal do SIGPO-GV, ainda em fase de teste. A balneabilidade é copiada do boletim oficial do IMA; em caso de diferença, vale o site do IMA.
         Não use este site para decidir se é seguro entrar no mar: siga a orientação dos guarda-vidas no local.
       </p>
     </div>

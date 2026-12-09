@@ -1,7 +1,7 @@
 // Página inicial: mapa, números da cidade, busca de praia, dica do dia e lista por região.
 (() => {
-  const { api, esc } = window.SIGPO;
-  const { criarMapa, marcarPostos, atualizarMarcadores } = window.SIGPO.mapa;
+  const { api, esc, dataBr } = window.SIGPO;
+  const { criarMapa, marcarPostos, atualizarMarcadores, marcarPontosAgua } = window.SIGPO.mapa;
 
   // Dicas com fonte. Uma por dia, em rodízio.
   const CBMPR_DEZ = 'Corpo de Bombeiros Militar do Paraná (AEN, 28/12/2025).';
@@ -28,8 +28,7 @@
   let praias = [];
 
   function mostrarNumeros(d) {
-    document.getElementById('agora').textContent =
-      `Situação às ${d.relogio.hhmm} (horário simulado da demonstração). Atualiza sozinho a cada minuto.`;
+    document.getElementById('agora').textContent = `Situação às ${d.relogio.hhmm}. Atualiza sozinho a cada minuto.`;
     document.getElementById('n-postos').textContent = `${d.totais.em_operacao}/${d.totais.postos}`;
     document.getElementById('n-gv').textContent = d.totais.no_posto;
     document.getElementById('n-sem').textContent = d.totais.sem_atualizacao;
@@ -38,7 +37,8 @@
   function textoConta(p) {
     if (p.status === 'sem_posto') return 'sem posto';
     if (p.status === 'sem_atualizacao' && !p.no_posto) return 'sem atualização';
-    return `${p.no_posto} de ${p.previstos}`;
+    if (p.status === 'fechado') return 'fora do horário';
+    return p.previstos ? `${p.no_posto} de ${p.previstos}` : `${p.no_posto} no posto`;
   }
 
   function mostrarRegioes(d) {
@@ -56,12 +56,33 @@
     }).join('');
   }
 
+  // Resumo da balneabilidade (IMA) ao lado dos números de guarda-vidas.
+  function mostrarAgua(b) {
+    const el = document.getElementById('agua-inicio');
+    if (!b?.boletim) { el.textContent = 'O boletim do IMA ainda não foi carregado. Veja o site oficial do IMA.'; return; }
+    const r = b.resumo;
+    el.textContent = `${r.proprias} pontos próprios e ${r.improprias} impróprios para banho. Coletas até ${dataBr(b.boletim.coleta_mais_recente)}.`;
+  }
+
+  // Camada dos pontos de coleta no mapa: carrega na primeira vez que a pessoa liga.
+  let camadaAgua = null;
+  document.getElementById('camada-agua').addEventListener('change', async (ev) => {
+    const ligar = ev.target.checked;
+    document.getElementById('legenda-agua').hidden = !ligar;
+    if (!ligar) { camadaAgua?.remove(); return; }
+    try {
+      if (!camadaAgua) camadaAgua = marcarPontosAgua(mapa, (await api('/api/publico/balneabilidade')).pontos, { adicionar: false });
+      camadaAgua.addTo(mapa);
+    } catch (e) { ev.target.checked = false; document.getElementById('agua-inicio').textContent = e.message; }
+  });
+
   async function carregar() {
     try {
       const d = await api('/api/publico/situacao');
       praias = d.praias;
       mostrarNumeros(d);
       mostrarRegioes(d);
+      mostrarAgua(d.balneabilidade);
       if (!marcadores) {
         marcadores = marcarPostos(mapa, d.postos);
         mapa.fitBounds(L.featureGroup(Object.values(marcadores)).getBounds(), { paddingTopLeft: [24, 48], paddingBottomRight: [24, 12] });

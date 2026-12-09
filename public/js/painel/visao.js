@@ -1,31 +1,29 @@
-// Visão geral (administração, todas as regiões) e "Minha região" (supervisão).
+// Visão geral (administração e supervisão).
 // Pensada para ser lida de cima para baixo: primeiro o resumo em uma frase, depois o que precisa
 // de atenção e, por fim, a situação de cada posto.
-P.iniciar(async (u) => {
+P.iniciar(async () => {
   const { api, esc, selo, seloDe } = P;
-  const admin = u.perfil === 'admin';
   const op = await P.opcoes();
   const STATUS = window.SIGPO.STATUS;
 
   P.app.innerHTML = `
     <form class="barra-filtros" id="filtros">
-      ${admin ? `<label>Região<select name="regiao"><option value="">Toda a cidade</option>${op.regioes.filter((r) => r.id !== 'C').map((r) => `<option value="${r.id}">${esc(r.nome)}</option>`).join('')}</select></label>` : ''}
+      <label>Região<select name="regiao"><option value="">Toda a cidade</option>${op.regioes.map((r) => `<option value="${r.id}">${esc(r.nome)}</option>`).join('')}</select></label>
       <label>Praia<select name="praia"><option value="">Todas as praias</option>${op.praias.map((p) => `<option value="${p.slug}" data-regiao="${p.regiao_id}">${esc(p.nome)}</option>`).join('')}</select></label>
       <label class="filtro-check"><input type="checkbox" name="problemas"> Mostrar só postos com algo a resolver</label>
     </form>
 
     <div id="resumo">${P.estado('carregando', 'Carregando a situação dos postos...')}</div>
-    <div id="regioes"></div>
 
     <div class="grade-visao">
       <section class="bloco" aria-labelledby="t-postos">
         <div class="bloco-topo">
           <h2 id="t-postos">Situação dos postos</h2>
           <ul class="legenda-situacao" aria-label="Legenda">
-            <li><i class="cor-ok"></i>Equipe completa</li><li><i class="cor-atencao"></i>Falta gente</li><li><i class="cor-neutro"></i>Sem sinal</li>
+            <li><i class="cor-ok"></i>Equipe completa</li><li><i class="cor-atencao"></i>Falta gente</li><li><i class="cor-neutro"></i>Sem informação</li>
           </ul>
         </div>
-        <p class="bloco-nota">Toque em um posto para ver quem está escalado e se já chegou.</p>
+        <p class="bloco-nota">Toque em um posto para ver quem está escalado e se já chegou. Só aparecem nomes de quem está na escala de hoje ou registrou presença.</p>
         <div id="lista-postos"></div>
       </section>
       <div class="coluna-visao">
@@ -45,65 +43,56 @@ P.iniciar(async (u) => {
   const filtros = P.filtros($('filtros'), () => (ultimo && document.activeElement?.name === 'problemas' ? desenhar(ultimo) : carregar()));
 
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  const temProblema = (p) => p.pendentes > 0 || p.sem_sinal || p.presentes < p.previsto;
+  const temProblema = (p) => p.em_horario && (p.pendentes > 0 || p.sem_sinal || ['reduzido', 'sem_efetivo'].includes(p.status));
 
   // Frase que resume tudo, escrita para qualquer pessoa entender.
   function resumo(d) {
-    const k = d.kpis;
+    const k = d.resumo;
     const comProblema = d.postos.filter(temProblema).length;
-    const onde = admin && !d.regiao ? 'na cidade' : 'na região';
-    const faltam = k.pendentes ? `${plural(k.pendentes, 'pessoa ainda não confirmou', 'pessoas ainda não confirmaram')} presença.` : 'Todos os escalados até agora já confirmaram presença.';
+    const comInfo = d.postos.filter((p) => p.em_horario && !p.sem_informacao && !p.sem_sinal);
+    const completos = comInfo.filter((p) => p.status === 'completo').length;
     const card = (valor, rotulo, nota, link, tom = '') => `<${link ? `a href="${link}"` : 'div'} class="cartao-numero ${tom}">
         <strong>${valor}</strong><span>${esc(rotulo)}</span>${nota ? `<small>${nota}</small>` : ''}</${link ? 'a' : 'div'}>`;
+    const frase = k.escalados
+      ? `<b>${k.presentes}</b> guarda-vidas confirmados nos postos, com <b>${k.escalados}</b> escalados para hoje. ${k.pendentes ? plural(k.pendentes, 'pessoa ainda não confirmou', 'pessoas ainda não confirmaram') + ' presença.' : 'Todos os escalados até agora já confirmaram.'}`
+      : `<b>${k.presentes}</b> guarda-vidas confirmados nos postos. Ainda não há escala para hoje na planilha.`;
     return `
       <section class="resumo-dia">
-        <p class="resumo-hora">Às ${d.relogio.hhmm} (horário da demonstração). Atualiza sozinho a cada minuto.</p>
-        <p class="resumo-frase"><b>${k.presentes} de ${k.escalados}</b> guarda-vidas escalados hoje estão nos postos ${onde}. ${faltam}</p>
+        <p class="resumo-hora">Às ${d.relogio.hhmm}. Atualiza sozinho a cada minuto.</p>
+        <p class="resumo-frase">${frase}</p>
       </section>
       <div class="cartoes-numero">
-        ${card(`${k.postos - comProblema}<em>/${k.postos}</em>`, 'postos sem problemas', comProblema ? plural(comProblema, 'posto precisa', 'postos precisam') + ' de atenção' : 'tudo certo')}
-        ${card(`${k.presentes}<em>/${k.escalados}</em>`, 'guarda-vidas no posto', [k.intervalo ? plural(k.intervalo, 'em intervalo', 'em intervalo') : '', k.transito ? plural(k.transito, 'em deslocamento', 'em deslocamento') : ''].filter(Boolean).join(', '))}
-        ${card(k.pendentes, 'não confirmaram presença', k.pendentes ? 'Ver quem' : '', k.pendentes ? '/painel/registros' : '', k.pendentes ? 'tom-perigo' : '')}
-        ${card(k.alertas, 'alertas para tratar', k.alertas ? 'Abrir alertas' : '', k.alertas ? '/painel/alertas' : '', k.alertas ? 'tom-atencao' : '')}
+        ${card(`${completos}<em>/${comInfo.length}</em>`, 'postos com equipe completa', comInfo.length ? (comProblema ? plural(comProblema, 'posto precisa', 'postos precisam') + ' de atenção' : 'tudo certo') : 'nenhum posto com informação agora')}
+        ${card(`${k.presentes}${k.previstos ? `<em>/${k.previstos}</em>` : ''}`, 'guarda-vidas no posto', k.previstos ? 'em relação ao previsto' : '')}
+        ${card(k.pendentes, 'não confirmaram presença', k.pendentes ? 'Ver quem' : '', k.pendentes ? '/painel/alertas' : '', k.pendentes ? 'tom-perigo' : '')}
+        ${card(k.sem_atualizacao, 'postos sem informação', k.sem_atualizacao ? 'sem terminal ligado e sem registro hoje' : '', '', k.sem_atualizacao ? 'tom-atencao' : '')}
       </div>`;
   }
 
-  // Cartões por região (só na visão da cidade toda); clicar filtra pela região.
-  function regioes(d) {
-    if (!admin || d.regiao || d.regioes.length < 2) return '';
-    return `<div class="cartoes-regiao">${d.regioes.map((r) => `<button type="button" class="cartao-regiao" data-regiao="${r.id}">
-        <span>${esc(r.nome)}</span>
-        <strong>${r.presentes} de ${r.escalados}</strong><small>no posto</small>
-        ${r.pendentes || r.sem_sinal ? `<em>${[r.pendentes ? plural(r.pendentes, 'pendência', 'pendências') : '', r.sem_sinal ? plural(r.sem_sinal, 'terminal sem sinal', 'terminais sem sinal') : ''].filter(Boolean).join(', ')}</em>` : '<em class="ok">sem pendências</em>'}
-      </button>`).join('')}</div>`;
-  }
-
-  // Lista de alertas em linguagem simples.
-  const TITULO_ALERTA = { pendente: 'Não confirmou presença', offline: 'Terminal sem sinal', abaixo: 'Posto com menos gente', escala: 'Escala alterada', pulseira: 'Problema com pulseira' };
   function atencao(d) {
     if (!d.alertas.length) return P.estado('vazio', 'Nada pendente agora.');
-    const itens = d.alertas.slice(0, 5).map((a) => `<li class="aviso-item aviso-${a.tipo === 'pendente' || a.tipo === 'offline' ? 'perigo' : 'atencao'}">
-        <p class="aviso-titulo">${esc(TITULO_ALERTA[a.tipo] || a.titulo)} <small>${a.hora}</small></p>
-        <p class="aviso-onde">${esc(a.praia)}, ${esc(a.posto)}</p>
-        <p class="aviso-detalhe">${a.gv_nome ? `${esc(a.gv_nome)} (${esc(a.gv_codigo)}). ` : ''}${esc(a.detalhe || '')}</p>
+    const itens = d.alertas.slice(0, 5).map((a) => `<li class="aviso-item aviso-${a.tom === 'perigo' ? 'perigo' : 'atencao'}">
+        <p class="aviso-titulo">${esc(a.titulo)}</p>
+        <p class="aviso-detalhe">${esc(a.detalhe || '')}</p>
       </li>`).join('');
-    return `<ul class="lista-avisos">${itens}</ul><a class="botao botao-secundario botao-bloco" href="/painel/alertas">${d.alertas.length > 5 ? `Ver todos os ${d.alertas.length} alertas` : 'Tratar alertas'}</a>`;
+    return `<ul class="lista-avisos">${itens}</ul><a class="botao botao-secundario botao-bloco" href="/painel/alertas">${d.alertas.length > 5 ? `Ver todos os ${d.alertas.length} alertas` : 'Abrir alertas'}</a>`;
   }
 
   function pessoas(p) {
-    if (!p.pessoas.length) return P.estado('vazio', 'Ninguém escalado neste posto hoje.');
+    if (!p.pessoas.length) return P.estado('vazio', p.previsto ? 'Previsto sem nomes na escala de hoje.' : 'Ninguém escalado neste posto hoje.');
     return `<ul class="lista-pessoas">${p.pessoas.map((pe) => `<li>
-      <span class="pessoa-nome">${esc(pe.nome)} <small>${esc(pe.codigo)}, ${esc(pe.funcao.toLowerCase())}, ${pe.inicio} às ${pe.fim}</small></span>
-      <span>${seloDe('situacaoPessoa', pe.chave)}${pe.desde && pe.chave !== 'aguardando' && pe.chave !== 'pendentes' ? ` <small>desde ${pe.desde}</small>` : ''}</span></li>`).join('')}</ul>`;
+      <span class="pessoa-nome">${esc(pe.nome)} <small>${esc(pe.usuario)}${pe.escalado ? '' : ', fora da escala'}</small></span>
+      <span>${seloDe('situacaoPessoa', pe.chave)}${pe.desde && !['aguardando', 'pendentes'].includes(pe.chave) ? ` <small>desde ${pe.desde}</small>` : ''}</span></li>`).join('')}</ul>`;
   }
 
   function observacao(p) {
-    if (p.sem_sinal) return `Sem sinal desde ${p.atualizado}`;
+    if (p.sem_sinal) return `Terminal sem sinal desde ${p.atualizado}`;
+    if (p.sem_informacao) return 'Sem terminal ligado e sem registro hoje';
     const partes = [];
     if (p.pendentes) partes.push(plural(p.pendentes, 'não confirmou', 'não confirmaram'));
-    if (p.intervalo) partes.push(plural(p.intervalo, 'em intervalo', 'em intervalo'));
-    if (p.transito) partes.push(plural(p.transito, 'em deslocamento', 'em deslocamento'));
-    return partes.join(', ');
+    if (p.transito) partes.push(plural(p.transito, 'em outro posto', 'em outro posto'));
+    if (p.terminal) partes.push(p.online ? 'terminal ligado' : '');
+    return partes.filter(Boolean).join(', ');
   }
 
   function listaPostos(d) {
@@ -114,12 +103,12 @@ P.iniciar(async (u) => {
     for (const p of lista) { if (!grupos.has(p.praia)) grupos.set(p.praia, []); grupos.get(p.praia).push(p); }
     return [...grupos].map(([praia, ps]) => `<div class="grupo-praia">
       <h3>${esc(praia)}</h3>
-      ${ps.map((p) => `<details class="linha-posto" data-id="${p.id}">
+      ${ps.map((p) => `<details class="linha-posto" data-id="${esc(p.id)}">
         <summary>
-          <span class="linha-posto-nome">${esc(p.nome)}${p.tipo === 'avancado' ? ' <small>avançado</small>' : ''}</span>
-          <span class="linha-posto-equipe"><b>${p.presentes}</b> de ${p.previsto}</span>
+          <span class="linha-posto-nome">${esc(p.nome)} <small>${esc(p.codigo)}${p.tipo === 'avancado' ? ', avançado' : ''}</small></span>
+          <span class="linha-posto-equipe"><b>${p.presentes}</b>${p.previsto ? ` de ${p.previsto}` : ''}</span>
           <span class="linha-posto-situacao">${selo(STATUS[p.status], P.tom(p.status))}</span>
-          <span class="linha-posto-obs">${esc(observacao(p))}</span>
+          <span class="linha-posto-obs${p.pendentes || p.sem_sinal ? '' : ' neutra'}">${esc(observacao(p))}</span>
         </summary>
         ${pessoas(p)}
       </details>`).join('')}
@@ -129,7 +118,6 @@ P.iniciar(async (u) => {
   function desenhar(d) {
     ultimo = d;
     $('resumo').innerHTML = resumo(d);
-    $('regioes').innerHTML = regioes(d);
     const abertos = new Set([...document.querySelectorAll('.linha-posto[open]')].map((el) => el.dataset.id));
     $('lista-postos').innerHTML = listaPostos(d);
     for (const el of document.querySelectorAll('.linha-posto')) if (abertos.has(el.dataset.id)) el.open = true;
@@ -149,15 +137,9 @@ P.iniciar(async (u) => {
   // Ao trocar a região, a lista de praias mostra só as daquela região.
   const selPraia = document.querySelector('[name=praia]');
   const selRegiao = document.querySelector('[name=regiao]');
-  function filtrarPraias() {
-    for (const o of selPraia.options) o.hidden = !!(selRegiao?.value && o.dataset.regiao && o.dataset.regiao !== selRegiao.value);
+  selRegiao.addEventListener('change', () => {
+    for (const o of selPraia.options) o.hidden = !!(selRegiao.value && o.dataset.regiao && o.dataset.regiao !== selRegiao.value);
     if (selPraia.selectedOptions[0]?.hidden) selPraia.value = '';
-  }
-  selRegiao?.addEventListener('change', filtrarPraias);
-  $('regioes').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-regiao]');
-    if (!b || !selRegiao) return;
-    selRegiao.value = b.dataset.regiao; filtrarPraias(); carregar();
   });
 
   async function carregar() {

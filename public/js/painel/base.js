@@ -7,11 +7,11 @@
   const MENU = {
     admin: [
       ['Hoje', [['/painel/admin', 'Visão geral'], ['/painel/alertas', 'Alertas'], ['/painel/registros', 'Registros de presença'], ['/painel/revisoes', 'Pedidos de revisão']]],
-      ['Cadastros', [['/painel/postos', 'Postos'], ['/painel/guarda-vidas', 'Guarda-vidas'], ['/painel/pulseiras', 'Pulseiras'], ['/painel/escalas', 'Escalas']]],
-      ['Ferramentas', [['/painel/terminal', 'Terminais'], ['/painel/posicoes', 'Posição dos postos'], ['/painel/auditoria', 'Auditoria']]],
+      ['Cadastros', [['/painel/usuarios', 'Pessoas e acessos'], ['/painel/escalas', 'Escalas'], ['/painel/postos', 'Postos']]],
+      ['Ferramentas', [['/painel/terminal', 'Terminais'], ['/painel/posicoes', 'Posição dos postos'], ['/painel/sistema', 'Planilha e integrações']]],
     ],
     supervisor: [
-      ['Hoje', [['/painel/supervisao', 'Minha região'], ['/painel/alertas', 'Alertas'], ['/painel/registros', 'Registros de presença'], ['/painel/revisoes', 'Pedidos de revisão']]],
+      ['Hoje', [['/painel/supervisao', 'Visão geral'], ['/painel/alertas', 'Alertas'], ['/painel/registros', 'Registros de presença'], ['/painel/revisoes', 'Pedidos de revisão']]],
       ['Planejamento', [['/painel/escalas', 'Escalas']]],
       ['Ferramentas', [['/painel/terminal', 'Terminais']]],
     ],
@@ -22,42 +22,37 @@
 
   // Uma frase simples no topo de cada tela, dizendo para que ela serve.
   const AJUDA = {
-    '/painel/admin': 'Como está a operação em toda a cidade agora: quem já chegou aos postos e o que precisa de atenção.',
-    '/painel/supervisao': 'Como está a sua região agora: quem já chegou aos postos e o que precisa de atenção.',
-    '/painel/alertas': 'Situações que precisam de alguém olhar, como um guarda-vidas que não confirmou presença ou um terminal sem sinal. Registre o que foi feito em cada uma.',
-    '/painel/registros': 'Cada vez que um guarda-vidas passa a pulseira ou digita a senha no teclado do posto, ou a supervisão registra à mão, aparece uma linha aqui.',
-    '/painel/revisoes': 'Pedidos dos guarda-vidas para corrigir um registro. Analise e responda.',
-    '/painel/postos': 'Onde fica cada posto, em que horário funciona e quantas pessoas precisa.',
-    '/painel/guarda-vidas': 'As pessoas cadastradas, o posto de cada uma e o histórico de presença.',
-    '/painel/pulseiras': 'Cada guarda-vidas tem uma pulseira com chip para registrar presença. Aqui você entrega, bloqueia ou troca.',
-    '/painel/escalas': 'Quem trabalha em cada posto, em cada dia. Toda mudança fica guardada com o motivo.',
-    '/painel/terminal': 'Os aparelhos dos postos: o terminal com teclado (ESP32), que manda os registros pela planilha, e o terminal simulado de pulseira.',
-    '/painel/auditoria': 'Tudo o que foi alterado no sistema, com quem fez e quando.',
+    '/painel/admin': 'Como está a operação agora: quem já chegou aos postos e o que precisa de atenção.',
+    '/painel/supervisao': 'Como está a operação agora: quem já chegou aos postos e o que precisa de atenção.',
+    '/painel/alertas': 'Situações que precisam de alguém olhar agora, calculadas a partir da planilha. Ausência de registro não é falta: confirme com o posto antes de qualquer providência.',
+    '/painel/registros': 'Cada vez que um guarda-vidas digita a senha no terminal do posto, ou a supervisão lança uma correção, aparece uma linha aqui (e na aba "registros" da planilha).',
+    '/painel/revisoes': 'Pedidos dos guarda-vidas para corrigir um registro. Analise e responda: aceitar grava a correção na planilha.',
+    '/painel/usuarios': 'Quem pode entrar no site e registrar presença no terminal. Tudo fica na aba "usuarios" da planilha; a senha vira hash antes de ser gravada.',
+    '/painel/escalas': 'Quem trabalha em cada posto, em cada dia, e quantas pessoas o posto precisa. Fica na aba "escalas" da planilha.',
+    '/painel/postos': 'Os postos do catálogo, com nome, horário e posição. As alterações vão para a aba "postos" da planilha.',
+    '/painel/terminal': 'Os terminais de presença (ESP32): quais estão ligados e os últimos registros que mandaram.',
+    '/painel/sistema': 'A ligação do site com a planilha do Google, com o terminal e com o boletim de balneabilidade do IMA.',
     '/painel/meu': 'O seu dia de hoje e os seus últimos registros.',
-    '/painel/minha-escala': 'Os dias e horários em que você está escalado.',
+    '/painel/minha-escala': 'Os dias em que você está escalado.',
     '/painel/meus-registros': 'Todas as vezes que a sua presença foi registrada.',
     '/painel/minhas-revisoes': 'Se algum registro seu está errado, peça a revisão aqui e acompanhe a resposta.',
   };
   const PERFIL = { admin: 'Administração', supervisor: 'Supervisão', guarda_vidas: 'Guarda-vidas' };
 
-  // Nomes amigáveis dos códigos do banco.
+  // Nomes amigáveis dos códigos usados pelo sistema.
   const NOMES = {
-    tipo: { apresentacao: 'Apresentação', intervalo: 'Intervalo', retorno: 'Retorno', saida: 'Saída', negada: 'Leitura negada' },
-    origem: { nfc: 'Pulseira', teclado: 'Teclado', manual: 'Manual', correcao: 'Correção' },
-    situacaoRegistro: { valido: 'Válido', repique: 'Repetido', negado: 'Negado', corrigido: 'Corrigido' },
-    situacaoAlerta: { aberto: 'Aberto', reconhecido: 'Em tratamento', resolvido: 'Resolvido', descartado: 'Descartado' },
-    tipoAlerta: { pendente: 'Pendência', offline: 'Terminal sem sinal', escala: 'Escala alterada', abaixo: 'Efetivo abaixo', pulseira: 'Pulseira', teclado: 'Teclado' },
-    situacaoPessoa: { presentes: 'No posto', intervalo: 'Intervalo', transito: 'Deslocamento', pendentes: 'Pendente', aguardando: 'Aguardando turno', sairam: 'Encerrou' },
-    situacaoPulseira: { ativa: 'Ativa', bloqueada: 'Bloqueada', inativa: 'Inativa', substituida: 'Substituída' },
+    tipo: { entrada: 'Entrada', saida: 'Saída', anulacao: 'Anulação' },
+    origem: { terminal: 'Terminal', correcao: 'Correção', planilha: 'Digitado na planilha' },
+    situacaoRegistro: { valido: 'Válido', corrigido: 'Corrigido', anulacao: 'Anulação' },
+    situacaoPessoa: { presentes: 'No posto', transito: 'Em outro posto', pendentes: 'Pendente', aguardando: 'Aguardando abertura', sairam: 'Saiu' },
     revisao: { aberto: 'Aguardando análise', aceito: 'Aceito', recusado: 'Recusado' },
-    situacaoGV: { ativo: 'Ativo', afastado: 'Afastado', desligado: 'Desligado' },
-    motivo: { horario: 'Horário incorreto', tipo: 'Tipo de registro incorreto', posto: 'Posto incorreto', nao_reconhece: 'Não reconheço o registro', ausente: 'Registro ausente', outro: 'Outro motivo' },
+    perfil: PERFIL,
   };
   const TOM = {
-    valido: 'ok', ativa: 'ok', aceito: 'ok', resolvido: 'ok', presentes: 'ok', completo: 'ok', ativo: 'ok',
-    reconhecido: 'atencao', aguardando: 'neutro', intervalo: 'atencao', transito: 'atencao', reduzido: 'atencao', repique: 'neutro', aberto: 'atencao',
-    negado: 'perigo', bloqueada: 'perigo', recusado: 'perigo', pendentes: 'perigo', sem_efetivo: 'perigo',
-    corrigido: 'neutro', substituida: 'neutro', inativa: 'neutro', descartado: 'neutro', sairam: 'neutro', sem_atualizacao: 'neutro', fechado: 'neutro', afastado: 'neutro', desligado: 'neutro',
+    valido: 'ok', aceito: 'ok', presentes: 'ok', completo: 'ok', ativo: 'ok',
+    aguardando: 'neutro', transito: 'atencao', reduzido: 'atencao', aberto: 'atencao',
+    recusado: 'perigo', pendentes: 'perigo', sem_efetivo: 'perigo', anulacao: 'neutro',
+    corrigido: 'neutro', sairam: 'neutro', sem_atualizacao: 'neutro', fechado: 'neutro', inativo: 'neutro',
   };
 
   const app = document.getElementById('app');
@@ -144,12 +139,16 @@
     // Opções dos filtros (regiões, praias, postos e guarda-vidas do escopo do usuário).
     _opcoes: null,
     opcoes: () => (P._opcoes ||= api('/api/painel/opcoes')),
-    opcoesPostos(postos, selecionado = '', { vazio = 'Todos os postos', soAtivos = true } = {}) {
+    opcoesPostos(postos, selecionado = '', { vazio = 'Todos os postos' } = {}) {
       const grupos = {};
-      for (const p of postos) if (!soAtivos || p.ativo) (grupos[p.praia] ||= []).push(p);
+      for (const p of postos) (grupos[p.praia] ||= []).push(p);
       return `<option value="">${esc(vazio)}</option>` + Object.entries(grupos).map(([praia, ps]) => `<optgroup label="${esc(praia)}">${ps.map((p) =>
-        `<option value="${p.id}" ${String(p.id) === String(selecionado) ? 'selected' : ''}>${esc(praia)}, ${esc(p.nome)}${p.ativo ? '' : ' (desativado)'}</option>`).join('')}</optgroup>`).join('');
+        `<option value="${esc(p.codigo)}" ${p.codigo === selecionado ? 'selected' : ''}>${esc(praia)}, ${esc(p.nome)} (${esc(p.codigo)})</option>`).join('')}</optgroup>`).join('');
     },
+    opcoesPessoas(pessoas, selecionado = '', { vazio = 'Todas as pessoas' } = {}) {
+      return `<option value="">${esc(vazio)}</option>` + pessoas.map((g) => `<option value="${esc(g.usuario)}" ${g.usuario === selecionado ? 'selected' : ''}>${esc(g.nome)} (${esc(g.usuario)})${g.ativo === false ? ', inativo' : ''}</option>`).join('');
+    },
+    hoje: () => P.usuario?.relogio?.data,
 
     // Liga um formulário de filtros: qualquer mudança chama aoMudar(valores).
     filtros(form, aoMudar) {
@@ -174,9 +173,9 @@
   const texto = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
   pronto.then((u) => {
     P.usuario = u;
-    texto('painel-nome', u.nome.replace(' (fictício)', ''));
-    texto('painel-perfil', PERFIL[u.perfil] + (u.regiao ? ', ' + u.regiao : ''));
-    texto('painel-relogio', `Demonstração: ${u.relogio.hhmm}`);
+    texto('painel-nome', u.nome);
+    texto('painel-perfil', `${PERFIL[u.perfil]}, usuário ${u.usuario}`);
+    texto('painel-relogio', `${u.demonstracao ? 'Modo de teste, ' : ''}${u.relogio.hhmm}`);
     const atual = location.pathname;
     if (AJUDA[atual] && document.getElementById('painel-ajuda')) texto('painel-ajuda', AJUDA[atual]);
     document.getElementById('painel-nav').innerHTML = MENU[u.perfil].map(([grupo, itens]) => `<div class="app-menu-grupo">

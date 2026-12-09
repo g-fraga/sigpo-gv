@@ -1,0 +1,52 @@
+    <section class="cabeca-pagina agua-cabeca">
+      <div class="interno">
+        <h1>Balneabilidade das praias de Florianópolis</h1>
+        <p>Onde a água está própria para banho, ponto por ponto, segundo o último boletim do Instituto do Meio Ambiente de Santa Catarina.</p>
+        {{{resumo}}}
+        {{{fonte}}}
+      </div>
+    </section>
+
+    <section class="secao secao-agua">
+      <div class="interno">
+        {{{avisos}}}
+        <form class="filtros filtros-agua" id="filtros" role="search" aria-label="Filtrar pontos de coleta">
+          <div class="campo">
+            <label for="busca">Praia ou ponto de referência</label>
+            <input id="busca" name="q" type="search" placeholder="Ex.: Ingleses, Rua das Gaivotas" autocomplete="off">
+          </div>
+          <div class="campo">
+            <label for="regiao">Região</label>
+            <select id="regiao" name="regiao">
+              <option value="">Todas as regiões</option>
+              {{{regioes}}}
+            </select>
+          </div>
+          <div class="abas" role="group" aria-label="Filtrar por situação da água">
+            <button type="button" data-situacao="" aria-pressed="true">Todas</button>
+            <button type="button" data-situacao="propria" aria-pressed="false">Somente próprias</button>
+            <button type="button" data-situacao="impropria" aria-pressed="false">Impróprias</button>
+          </div>
+        </form>
+        <p class="agora-claro" id="contagem" role="status" aria-live="polite"></p>
+
+        <div class="agua-lista" id="lista">
+    {{{lista}}}
+        </div>
+        <p class="vazio" id="vazio" hidden>Nenhum ponto encontrado com esses filtros. Confira a grafia ou escolha outra região.</p>
+      </div>
+    </section>
+
+    <section class="secao secao-espuma" aria-labelledby="titulo-ler">
+      <div class="interno agua-como">
+        <h2 id="titulo-ler">Como ler o boletim</h2>
+        <ul>
+          <li><strong>Própria</strong> ou <strong>imprópria</strong> é a classificação do IMA para cada ponto de coleta, pela Resolução CONAMA 274/2000, que avalia as amostras de água das últimas semanas. O site só copia a classificação, sem recalcular nada.</li>
+          <li>Praias grandes têm vários pontos. Um ponto impróprio vale para o trecho dele, não para a praia inteira: confira o ponto mais perto de onde você vai entrar.</li>
+          <li>Na temporada de verão, o IMA coleta a água toda semana. Cada ponto mostra a data da própria coleta.</li>
+          <li>Depois de chuva forte, a água pode piorar: evite o banho perto de rios, canais e saídas de água da chuva.</li>
+          <li>Balneabilidade fala da qualidade da água, não do mar. Correnteza e ondas são com os guarda-vidas: tome banho onde houver posto e respeite as bandeiras.</li>
+        </ul>
+        <p>Em caso de diferença entre este site e o boletim oficial, vale o <a href="https://balneabilidade.ima.sc.gov.br/">site do IMA</a>. O SIGPO-GV não tem vínculo com o IMA.</p>
+      </div>
+    </section>
