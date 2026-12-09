@@ -1,6 +1,6 @@
 {
   "name": "sigpo-gv",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "SIGPO-GV Web: portal das praias de Florianópolis com os postos de guarda-vidas e área restrita para a equipe (protótipo acadêmico).",
   "author": "Gustavo Fraga",
   "private": true,
