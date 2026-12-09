@@ -32,11 +32,11 @@ export function letraColuna(n) {
 
 // Mensagem clara para os erros mais comuns da API do Google.
 function traduzirErro(e, email) {
-  const status = e?.code || e?.response?.status || e?.status;
+  const status = Number(e?.response?.status || e?.status || e?.code) || null;
+  if (/has not been used|is disabled|SERVICE_DISABLED/i.test(e?.message || '')) return new Error('A Google Sheets API não está ativada no projeto da conta de serviço (Google Cloud > APIs e serviços > Biblioteca > Google Sheets API > Ativar).');
   if (status === 403) return new Error(`A conta de serviço não tem acesso à planilha. Compartilhe a planilha com ${email || 'o e-mail da conta de serviço'} como Editor.`);
   if (status === 404) return new Error('Planilha não encontrada. Confira o PLANILHA_ID.');
   if (status === 429) return new Error('Limite de uso da API do Google atingido. Tente de novo em 1 minuto.');
-  if (status === 400 && /API has not been used|disabled/i.test(e?.message || '')) return new Error('A Google Sheets API não está ativada no projeto da conta de serviço.');
   const erro = new Error(`Falha ao falar com a planilha do Google: ${e?.message || e}`);
   erro.status = status;
   return erro;
@@ -46,8 +46,8 @@ export async function criarBackendPlanilha({ planilhaId, credenciais, cliente })
   if (!planilhaId) throw new Error('Falta a variável PLANILHA_ID.');
   if (!cliente) {
     const { sheets, auth } = await import('@googleapis/sheets');
-    const ga = new auth.GoogleAuth({ credentials: credenciais, scopes: ['https://www.googleapis.com/auth/spreadsheets'] });
-    cliente = sheets({ version: 'v4', auth: ga });
+    const jwt = new auth.JWT({ email: credenciais.client_email, key: credenciais.private_key, scopes: ['https://www.googleapis.com/auth/spreadsheets'] });
+    cliente = sheets({ version: 'v4', auth: jwt });
   }
   const ss = cliente.spreadsheets;
   const email = credenciais?.client_email;
