@@ -39,7 +39,7 @@
 #include <time.h>
 #include "config.h"
 
-#define VERSAO "2.0"
+#define VERSAO "2.1"
 
 // ---------------------------------------------------------------------
 // Ligações (tabela no README)
@@ -86,6 +86,17 @@ String senhaDigitada = "";
 unsigned long ultimaTecla = 0;
 int errosSeguidos = 0;
 unsigned long inicioBloqueio = 0;
+
+// Tipos usados pelas funções abaixo. Ficam aqui no alto porque o Arduino IDE
+// cria as declarações das funções antes da primeira função do arquivo.
+// Resposta do site a um envio.
+struct Resposta {
+  int http;          // código HTTP (0 ou negativo = sem conexão)
+  String corpo;      // JSON devolvido pelo site
+};
+
+// Resultado de um envio de registro.
+enum Resultado { ENVIADO, RECUSADO, TENTAR_DEPOIS, ERRO_CONFIGURACAO };
 
 // Um registro esperando envio. A senha fica aqui só até o site responder.
 struct Registro {
@@ -272,10 +283,6 @@ void manterWifi() {
 // ---------------------------------------------------------------------
 // Conversa com o site (HTTPS + JSON)
 // ---------------------------------------------------------------------
-struct Resposta {
-  int http;          // código HTTP (0 ou negativo = sem conexão)
-  String corpo;      // JSON devolvido pelo site
-};
 
 // Lê um campo de texto do JSON do site, por exemplo "mensagem". O site só manda texto simples, sem aspas.
 String campoJson(const String& json, const char* nome) {
@@ -325,8 +332,6 @@ void pingar() {
   Serial.printf("Ping: HTTP %d\n", r.http);
 }
 
-// Resultado de um envio de registro.
-enum Resultado { ENVIADO, RECUSADO, TENTAR_DEPOIS, ERRO_CONFIGURACAO };
 
 // Envia um registro. Mostra no LCD o que o site respondeu quando "mostrarTela" é true.
 Resultado enviar(Registro& r, bool mostrarTela) {
