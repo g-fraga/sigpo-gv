@@ -53,7 +53,7 @@ Use o VIN (5V): no 3,3V a maioria desses LCDs fica quase apagada. O código desc
 ## 2. Arduino IDE (uma vez por computador)
 
 1. Instale o Arduino IDE 2 (arduino.cc/en/software).
-2. **Ferramentas > Placa > Gerenciador de placas**: instale **esp32 by Espressif Systems** (o código foi compilado com a versão 4.0.0).
+2. **Ferramentas > Placa > Gerenciador de placas**: instale **esp32 by Espressif Systems** (o código foi compilado com a versão 4.0.0 e gravado com a 3.3.12).
 3. **Ferramentas > Gerenciar bibliotecas**: instale **Keypad** (Mark Stanley e Alexander Brevig) e **LiquidCrystal I2C** (Frank de Brabander).
 
 ## 3. Antes de gravar: o site
@@ -103,6 +103,11 @@ A cada 5 minutos, das 7h às 20h, o terminal avisa o site que está ligado. O pa
 | "Sem resposta: guardado, envia" logo cedo | O site gratuito estava "dormindo". O registro foi guardado e sai em seguida |
 | "Usuario inativo" | A pessoa está com `ativo = não` na planilha |
 | A hora aparece como `--:--` | O ESP32 ainda não pegou a hora na internet; ela também vem do site no primeiro contato |
+| Teclas trocadas (a 1 aparece como D, a 2 como C, a A como A) | Os 8 fios do teclado estão na ordem inversa. Vire a fileira de fios, ou troque no código: `pinosLinhas = {32, 33, 25, 26}` e `pinosColunas = {27, 14, 12, 13}` |
+| LCD com a luz fraca | O VCC do módulo está no 3,3 V. Passe para o VIN (5 V) e confira o jumper LED/BL atrás do módulo |
+| Gravação para em "Unable to verify flash chip connection" | O D12 é um pino de configuração lido quando a placa liga. Solte o fio do D12 durante a gravação, use Upload Speed 115200 e segure o BOOT em `Connecting...`; depois religue o fio |
+| Erro de compilação apontando para o `config.h` | Algum texto ficou sem aspas: `WIFI_NOME`, `WIFI_SENHA` e `TERMINAL_CHAVE` vão entre aspas retas (`"`) |
+| "Wi-Fi fora do ar. Tentando reconectar..." sem parar | A rede precisa ser de 2,4 GHz e WPA2. Se o ESP32 enxerga a rede mas não entra (motivos 2 ou 204 no teste de rede), a senha ou a segurança do roteador estão sendo recusadas: teste com outra rede ou, só para uma demonstração curta, com uma rede aberta |
 
 ## 8. Segurança e limites do protótipo
 
