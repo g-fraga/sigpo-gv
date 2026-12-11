@@ -23,7 +23,7 @@ P.iniciar(async (u) => {
     document.getElementById('lista').innerHTML = `<section class="bloco"><h2>${P.diaSemana(dados.data)}, ${P.data(dados.data)}</h2>
       <p class="bloco-nota">"Gerar pela lotação" preenche os postos sem escala com os guarda-vidas lotados neles (posto padrão). Sem nomes, informe só o previsto.</p>
       ${tabela([
-        { titulo: 'Posto', html: (p) => `<strong>${esc(p.praia)}</strong>, ${esc(p.nome)} <small>${esc(p.codigo)}, ${p.hora_inicio} às ${p.hora_fim}</small>` },
+        { titulo: 'Posto', html: (p) => `<strong>${esc(p.praia)}</strong>, ${esc(p.nome)} <small>nº ${esc(String(p.numero ?? ''))}, ${p.hora_inicio} às ${p.hora_fim}</small>` },
         { titulo: 'Previsto', classe: 'num', html: (p) => (p.previsto ?? '–') },
         { titulo: 'Escalados', html: (p) => (p.usuarios.length ? p.usuarios.map((x) => `${esc(x.nome)} <small>${esc(x.usuario)}${x.ativo ? '' : ', inativo'}</small>`).join('<br>') : '<small>ninguém</small>') },
         { titulo: 'Lotados no posto', classe: 'num', html: (p) => p.lotacao.length },

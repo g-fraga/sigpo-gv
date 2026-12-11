@@ -11,7 +11,7 @@ P.iniciar(async () => {
         <section class="bloco"><h2>Terminais <small>${d.terminais.length}</small></h2>
           <p class="bloco-nota">Um terminal aparece aqui depois do primeiro aviso de "ligado" (a cada 5 minutos) ou do primeiro registro. Sem contato há mais de 15 minutos, ele conta como sem sinal; os registros feitos sem internet chegam quando o sinal volta.</p>
           ${tabela([
-            { titulo: 'Posto', html: (t) => `<strong>${esc(t.posto)}</strong> <small>${esc(t.codigo)}</small>` },
+            { titulo: 'Posto', html: (t) => `<strong>${esc(t.posto)}</strong>${t.numero ? ` <small>nº ${t.numero}</small>` : ''}` },
             { titulo: 'Situação', html: (t) => selo(t.online ? 'Ligado' : 'Sem sinal', t.online ? 'ok' : 'atencao') },
             { titulo: 'Último contato', html: (t) => esc(`${P.data(t.ultimo_contato.slice(0, 10))} ${t.ultimo_contato.slice(11, 16)}`) },
             { titulo: 'Registros hoje', classe: 'num', html: (t) => t.registros_hoje },

@@ -6,7 +6,7 @@ P.iniciar(async () => {
 
   P.app.innerHTML = `
     <form class="barra-filtros" id="filtros">
-      <label>Buscar<input type="search" name="busca" placeholder="Praia, posto ou código"></label>
+      <label>Buscar<input type="search" name="busca" placeholder="Praia, posto ou número"></label>
       <span class="empurra"></span>
       <a class="botao botao-secundario" href="/painel/posicoes">Ajustar posições no mapa</a>
       <a class="botao botao-secundario" href="/api/admin/postos.csv" download>Baixar postos.csv</a>
@@ -16,10 +16,10 @@ P.iniciar(async () => {
 
   function desenhar() {
     const t = filtros().busca.toLowerCase();
-    const lista = dados.postos.filter((p) => !t || `${p.praia} ${p.nome} ${p.codigo}`.toLowerCase().includes(t));
+    const lista = dados.postos.filter((p) => !t || `${p.praia} ${p.nome} ${p.numero}`.toLowerCase().includes(t));
     document.getElementById('lista').innerHTML = `<section class="bloco"><h2>Postos <small>${lista.length}</small></h2>
       ${tabela([
-        { titulo: 'Código', html: (p) => `<strong>${esc(p.codigo)}</strong>` },
+        { titulo: 'Nº', html: (p) => `<strong>${esc(String(p.numero ?? ''))}</strong>` },
         { titulo: 'Posto', html: (p) => `${esc(p.praia)}, ${esc(p.nome)}${p.tipo === 'avancado' ? ' <small>avançado</small>' : ''}${p.sazonal ? ' <small>só na temporada</small>' : ''}` },
         { titulo: 'Região', html: (p) => esc(p.regiao) },
         { titulo: 'Horário', html: (p) => `${p.hora_inicio} às ${p.hora_fim}` },
@@ -34,7 +34,7 @@ P.iniciar(async () => {
     const b = ev.target.closest('[data-editar]'); if (!b) return;
     const p = dados.postos.find((x) => x.codigo === b.dataset.editar);
     P.dialogo({
-      titulo: `Editar posto ${p.codigo}`, botao: 'Gravar na planilha',
+      titulo: `Editar posto nº ${p.numero}`, botao: 'Gravar na planilha',
       corpo: `<p>${esc(p.praia)} (${esc(p.regiao)})</p>
         <div class="campos">
           <label class="inteiro">Nome do posto<input name="nome" value="${esc(p.nome)}" maxlength="60" required></label>

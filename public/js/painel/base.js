@@ -143,7 +143,7 @@
       const grupos = {};
       for (const p of postos) (grupos[p.praia] ||= []).push(p);
       return `<option value="">${esc(vazio)}</option>` + Object.entries(grupos).map(([praia, ps]) => `<optgroup label="${esc(praia)}">${ps.map((p) =>
-        `<option value="${esc(p.codigo)}" ${p.codigo === selecionado ? 'selected' : ''}>${esc(praia)}, ${esc(p.nome)} (${esc(p.codigo)})</option>`).join('')}</optgroup>`).join('');
+        `<option value="${esc(p.codigo)}" ${p.codigo === selecionado ? 'selected' : ''}>${esc(praia)}, ${esc(p.nome)}${p.numero ? ` (nº ${p.numero})` : ''}</option>`).join('')}</optgroup>`).join('');
     },
     opcoesPessoas(pessoas, selecionado = '', { vazio = 'Todas as pessoas' } = {}) {
       return `<option value="">${esc(vazio)}</option>` + pessoas.map((g) => `<option value="${esc(g.usuario)}" ${g.usuario === selecionado ? 'selected' : ''}>${esc(g.nome)} (${esc(g.usuario)})${g.ativo === false ? ', inativo' : ''}</option>`).join('');
