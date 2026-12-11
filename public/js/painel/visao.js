@@ -105,7 +105,7 @@ P.iniciar(async () => {
       <h3>${esc(praia)}</h3>
       ${ps.map((p) => `<details class="linha-posto" data-id="${esc(p.id)}">
         <summary>
-          <span class="linha-posto-nome">${esc(p.nome)} <small>${esc(p.codigo)}${p.tipo === 'avancado' ? ', avançado' : ''}</small></span>
+          <span class="linha-posto-nome">${esc(p.nome)} <small>nº ${esc(String(p.numero ?? ''))}${p.tipo === 'avancado' ? ', avançado' : ''}</small></span>
           <span class="linha-posto-equipe"><b>${p.presentes}</b>${p.previsto ? ` de ${p.previsto}` : ''}</span>
           <span class="linha-posto-situacao">${selo(STATUS[p.status], P.tom(p.status))}</span>
           <span class="linha-posto-obs${p.pendentes || p.sem_sinal ? '' : ' neutra'}">${esc(observacao(p))}</span>

@@ -8,7 +8,7 @@
 
   const icone = (p) => L.divIcon({
     className: '',
-    html: `<span class="pino pino-${p.precisao === 'conferida' ? 'completo' : 'fechado'}"><b>${esc(p.codigo)}</b></span>`,
+    html: `<span class="pino pino-${p.precisao === 'conferida' ? 'completo' : 'fechado'}"><b>${esc(String(p.numero ?? ''))}</b></span>`,
     iconSize: [34, 34], iconAnchor: [17, 41], popupAnchor: [0, -36],
   });
 
@@ -86,7 +86,7 @@
     document.getElementById('aviso').textContent = 'Cada posição salva vai para a aba "postos" da planilha e passa a valer no site na hora, marcada como conferida. Para guardar também no GitHub, baixe o postos.csv e substitua o arquivo server/catalogo/postos.csv.';
     for (const p of postos) {
       const m = L.marker([p.latitude, p.longitude], { icon: icone(p), draggable: ligado, title: `${p.praia_nome}, ${p.posto}` }).addTo(mapa);
-      m.bindPopup(`<strong>${esc(p.praia_nome)}</strong><p>${esc(p.posto)} (${esc(p.codigo)})</p>`);
+      m.bindPopup(`<strong>${esc(p.praia_nome)}</strong><p>${esc(p.posto)} (nº ${esc(String(p.numero ?? ''))})</p>`);
       m.on('dragend', () => { const ll = m.getLatLng(); salvar(p.codigo, Number(ll.lat.toFixed(6)), Number(ll.lng.toFixed(6))); });
       marcadores[p.codigo] = m;
     }

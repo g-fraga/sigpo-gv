@@ -27,7 +27,7 @@ rotas.get('/opcoes', async (req, res) => {
   res.json({
     regioes: REGIOES,
     praias: PRAIAS.map((p) => ({ slug: p.slug, nome: p.nome, regiao_id: p.regiao_id })),
-    postos: s.postos.map((p) => ({ codigo: p.codigo, nome: p.nome, praia: p.praia, slug: p.slug, regiao_id: p.regiao_id })),
+    postos: s.postos.map((p) => ({ codigo: p.codigo, numero: p.numero, nome: p.nome, praia: p.praia, slug: p.slug, regiao_id: p.regiao_id })),
     guarda_vidas: s.usuarios.filter((u) => u.perfil === 'guarda_vidas').map((u) => ({ usuario: u.usuario, nome: u.nome, posto_padrao: u.posto_padrao, ativo: u.ativo })),
   });
 });
@@ -199,7 +199,7 @@ rotas.get('/escalas', async (req, res) => {
   const postos = s.postos.filter((p) => !regiao || p.regiao_id === regiao).map((p) => {
     const e = escala.get(p.codigo);
     return {
-      codigo: p.codigo, nome: p.nome, praia: p.praia, regiao_id: p.regiao_id, hora_inicio: p.hora_inicio, hora_fim: p.hora_fim,
+      codigo: p.codigo, numero: p.numero, nome: p.nome, praia: p.praia, regiao_id: p.regiao_id, hora_inicio: p.hora_inicio, hora_fim: p.hora_fim,
       previsto: e?.previsto || null, usuarios: (e?.usuarios || []).map((u) => ({ usuario: u, nome: nomes.get(u)?.nome || 'Fora da planilha', ativo: nomes.get(u)?.ativo ?? false })),
       lotacao: s.usuarios.filter((u) => u.perfil === 'guarda_vidas' && u.ativo && u.posto_padrao === p.codigo).map((u) => u.usuario),
     };
@@ -249,7 +249,7 @@ rotas.get('/terminais', async (req, res) => {
   const terminais = [...contatos].map(([codigo, ms]) => {
     const p = s.postos.find((x) => x.codigo === codigo);
     return {
-      codigo, posto: p ? `${p.praia}, ${p.nome}` : codigo, online: hoje.ms - ms <= ONLINE_MS, ultimo_contato: horaReal(ms), versao: versaoDoTerminal(codigo),
+      codigo, numero: p?.numero ?? null, posto: p ? `${p.praia}, ${p.nome}` : codigo, online: hoje.ms - ms <= ONLINE_MS, ultimo_contato: horaReal(ms), versao: versaoDoTerminal(codigo),
       registros_hoje: s.registros.filter((r) => r.origem === 'terminal' && r.posto === codigo && r.data === hoje.data).length,
     };
   }).sort((a, b) => paraMs(b.ultimo_contato) - paraMs(a.ultimo_contato));

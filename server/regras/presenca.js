@@ -87,7 +87,7 @@ function montarPosto(p, { escala, ultimo, ultimoNoPosto, nomes, contatoMs, agora
   }
 
   return {
-    id: p.codigo, codigo: p.codigo, nome: p.nome, tipo: p.tipo, sazonal: p.sazonal, conferido: p.conferido, precisao: p.conferido ? 'conferida' : 'aproximada',
+    id: p.codigo, codigo: p.codigo, numero: p.numero, nome: p.nome, tipo: p.tipo, sazonal: p.sazonal, conferido: p.conferido, precisao: p.conferido ? 'conferida' : 'aproximada',
     observacao: p.observacao, praia: p.praia, slug: p.slug, regiao_id: p.regiao_id, regiao: p.regiao,
     latitude: p.latitude, longitude: p.longitude, previsto, hora_inicio: p.hora_inicio, hora_fim: p.hora_fim,
     terminal: temTerminal, online: temTerminal ? online : null, ultimo_contato: contatoMs ? horaReal(contatoMs) : null,

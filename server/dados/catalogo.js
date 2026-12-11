@@ -66,5 +66,7 @@ export function mesclarPostos(abaPostos = []) {
         na_planilha: Boolean(p.na_planilha),
       };
     })
-    .sort((a, b) => a.ordem - b.ordem || (a.tipo === b.tipo ? 0 : a.tipo === 'guarita' ? -1 : 1) || a.codigo.localeCompare(b.codigo));
+    .sort((a, b) => a.ordem - b.ordem || (a.tipo === b.tipo ? 0 : a.tipo === 'guarita' ? -1 : 1) || a.codigo.localeCompare(b.codigo))
+    // Número simples para mostrar na tela (Posto 1, Posto 2...). O código (N01, L07) continua sendo a chave interna.
+    .map((p, i) => ({ ...p, numero: i + 1 }));
 }
